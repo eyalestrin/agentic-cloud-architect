@@ -1,0 +1,152 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Module = require("node:module");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+
+const vscodeMock = {
+  LanguageModelChatMessage: { User: content => ({ content }) },
+  CancellationTokenSource: class { constructor() { this.token = {}; } cancel() {} dispose() {} },
+  workspace: { getConfiguration: () => ({ get: () => "python3" }) }
+};
+const originalLoad = Module._load;
+Module._load = function (name, ...args) {
+  if (name === "vscode") return vscodeMock;
+  return originalLoad.call(this, name, ...args);
+};
+const { createBridge, startPython, open } = require("./extension");
+Module._load = originalLoad;
+
+test("model bridge authenticates, selects the requested model and reports errors", async () => {
+  const calls = [];
+  const model = {
+    vendor: "vendor", id: "research", name: "Research",
+    async sendRequest(messages) {
+      calls.push(messages);
+      return { text: (async function* () { yield '{"ok":'; yield "true}"; })() };
+    }
+  };
+  const server = await createBridge([model], "secret");
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const post = (route, body, headers = {}) => fetch(url + route, {
+    method: "POST", headers: { authorization: "Bearer secret", ...headers }, body: JSON.stringify(body)
+  });
+  try {
+    assert.equal((await post("/models", {}, { authorization: "Bearer wrong" })).status, 403);
+    assert.equal((await post("/models", {}, { origin: "http://localhost" })).status, 403);
+    assert.deepEqual(await (await post("/models", {})).json(), [{ key: "vendor/research", name: "Research" }]);
+    const response = await post("/completion", { model: "vendor/research", instructions: "schema", data: { x: 1 } });
+    assert.deepEqual(await response.json(), { content: '{"ok":true}' });
+    assert.deepEqual(calls[0], [{ content: "schema" }, { content: '{"x":1}' }]);
+    assert.equal((await post("/completion", { model: "missing", instructions: "", data: {} })).status, 500);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("webview command exposes model list through its authenticated proxy", async () => {
+  const root = path.resolve(__dirname, "..");
+  const uri = location => ({ fsPath: location, toString: () => location });
+  let onMessage, onDispose;
+  const replies = [];
+  const panel = {
+    webview: {
+      cspSource: "vscode-resource:",
+      asWebviewUri: resource => `vscode-resource:${resource.fsPath}`,
+      onDidReceiveMessage: handler => { onMessage = handler; },
+      postMessage: reply => { replies.push(reply); return Promise.resolve(true); }
+    },
+    onDidDispose: handler => { onDispose = handler; }
+  };
+  vscodeMock.Uri = {
+    file: uri,
+    joinPath: (base, ...parts) => uri(path.join(base.fsPath, ...parts))
+  };
+  vscodeMock.ViewColumn = { One: 1 };
+  vscodeMock.workspace.workspaceFolders = [{ uri: uri(root) }];
+  vscodeMock.window = { createWebviewPanel: () => panel, showErrorMessage: () => {} };
+  vscodeMock.lm = { selectChatModels: async () => [
+    { vendor: "v", id: "one", name: "One" }, { vendor: "v", id: "two", name: "Two" }
+  ] };
+  await open({ extensionUri: uri(__dirname) });
+  try {
+    assert.match(panel.webview.html, /transport\.js/);
+    await onMessage({ kind: "request", id: 1, method: "GET", path: "/api/models" });
+    const reply = replies.find(item => item.id === 1);
+    assert.equal(reply.status, 200);
+    const body = JSON.parse(Buffer.from(reply.data, "base64").toString("utf8"));
+    assert.deepEqual(body.models.map(model => model.key), ["v/one", "v/two"]);
+    await onMessage({ kind: "request", id: 2, method: "GET", path: "/other" });
+    assert.equal(replies.some(item => item.id === 2), false);
+  } finally {
+    onDispose();
+  }
+});
+
+test("Python web workflow uses the VS Code bridge without endpoint credentials", async () => {
+  const model = id => ({
+    vendor: "vendor", id, name: id,
+    async sendRequest() {
+      return { text: (async function* () {
+        yield JSON.stringify({ requirements: "Workload", residency_specified: false,
+          technology_style_specified: false, questions: [] });
+      })() };
+    }
+  });
+  const server = await createBridge([model("research"), model("review")], "secret");
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), "architect-vscode-test-"));
+  const names = ["LLM_MODEL", "LLM_API_KEY", "REVIEW_LLM_MODEL", "REVIEW_LLM_API_KEY"];
+  const saved = new Map(names.map(name => [name, process.env[name]]));
+  for (const name of names) delete process.env[name];
+  let child;
+  try {
+    const started = await startPython(path.resolve(__dirname, ".."), server, "secret");
+    child = started.child;
+    const url = `http://127.0.0.1:${started.port}`;
+    const headers = { authorization: "Bearer secret", "content-type": "application/json" };
+    const models = await (await fetch(url + "/api/models", { headers })).json();
+    assert.equal(models.source, "vscode");
+    assert.equal(models.models.length, 2);
+    const response = await fetch(url + "/api/sessions", { method: "POST", headers,
+      body: JSON.stringify({ business_problem: "A resilient retail application", output_directory: output,
+        research_model: "vendor/research", review_model: "vendor/review" }) });
+    assert.equal(response.status, 200, await response.clone().text());
+    const { thread_id } = await response.json();
+    const stream = await fetch(`${url}/api/sessions/${thread_id}/stream`, { headers });
+    assert.match(await stream.text(), /event: clarification_required/);
+  } finally {
+    if (child) {
+      const exited = new Promise(resolve => child.once("exit", resolve));
+      child.kill();
+      await exited;
+    }
+    await new Promise(resolve => server.close(resolve));
+    fs.rmSync(output, { recursive: true, force: true });
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+test("webview transport reconstructs split SSE lines and closes streams", () => {
+  const sent = [];
+  let handler;
+  const window = { addEventListener: (_, listener) => { handler = listener; } };
+  const context = {
+    window, acquireVsCodeApi: () => ({ postMessage: message => sent.push(message) }),
+    Uint8Array, TextDecoder, Blob, atob, JSON, Map, Promise, Error
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "transport.js"), "utf8"), context);
+  const source = new window.EventSource("/api/sessions/abc/stream");
+  const events = [];
+  source.addEventListener("status", event => events.push(event.data));
+  handler({ data: { id: sent[0].id, kind: "stream-data", data: "event: status\r" } });
+  handler({ data: { id: sent[0].id, kind: "stream-data", data: "\ndata: hello\r\n\r\n" } });
+  assert.deepEqual(events, ["hello"]);
+  source.close();
+  assert.equal(sent.at(-1).kind, "cancel");
+});

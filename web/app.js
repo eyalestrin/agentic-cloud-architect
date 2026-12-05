@@ -11,6 +11,26 @@ const element = (tag, text, className = "") => {
   const el = document.createElement(tag); el.textContent = text; el.className = className; return el;
 };
 
+async function loadModels() {
+  const response = await fetch("/api/models");
+  if (!response.ok) throw new Error((await response.json()).detail || response.statusText);
+  const data = await response.json();
+  if (data.source !== "vscode") return;
+  $("data-disclosure").textContent = "Your requirements and architecture will be sent to the selected VS Code model providers. Usage may incur charges. Do not enter secrets or sensitive data.";
+  if (data.models.length < 2) throw new Error("VS Code must make at least two models available. Check access and reopen the extension.");
+  for (const id of ["research-model", "review-model"]) {
+    const select = $(id);
+    for (const model of data.models) {
+      const option = element("option", `${model.name} (${model.key})`);
+      option.value = model.key;
+      select.append(option);
+    }
+  }
+  $("review-model").selectedIndex = 1;
+  $("model-selection").classList.remove("hidden");
+}
+loadModels().catch(showError);
+
 $("import").addEventListener("change", async event => {
   try {
     const data = JSON.parse(await event.target.files[0].text());
@@ -107,7 +127,14 @@ function renderProvider(data) {
   gate.append(form);
 }
 
-function renderResult(data) {
+async function artifactUrl(url) {
+  if (!window.architectWebview) return url;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error((await response.json()).detail || response.statusText);
+  return URL.createObjectURL(await response.blob());
+}
+
+async function renderResult(data) {
   $("results").classList.remove("hidden");
   $("models").textContent = `Research: ${data.research_model} · Independent review: ${data.review_model}`;
   const table = document.createElement("table"); table.className = "w-full text-left";
@@ -121,7 +148,10 @@ function renderResult(data) {
   }
   $("comparison").replaceChildren(element("h3", `Selected: ${data.recommended_provider} | Weighted scores: ${JSON.stringify(data.totals)}`, "font-bold mb-3"), table);
   $("details").textContent = JSON.stringify({evaluation: data.evaluation, design: data.design, pricing: data.costs, review: data.review}, null, 2);
-  $("diagram").src = data.diagram_url; $("download").href = data.diagram_url;
+  try {
+    const url = await artifactUrl(data.diagram_url);
+    $("diagram").src = url; $("download").href = url;
+  } catch (error) { showError(error); }
 }
 
 $("terraform").onclick = async () => {
@@ -130,7 +160,7 @@ $("terraform").onclick = async () => {
     const data = await api(`/api/sessions/${threadId}/terraform`, {});
     const result = $("terraform-result"); result.replaceChildren(element("p", data.status, "text-amber-300"));
     const link = element("a", "Download Terraform ZIP", "text-cyan-400 underline");
-    link.href = data.terraform_zip_url; link.download = "terraform.zip"; result.append(link);
+    link.href = await artifactUrl(data.terraform_zip_url); link.download = "terraform.zip"; result.append(link);
     for (const [name, content] of Object.entries(data.files)) {
       result.append(element("h4", name, "font-semibold mt-3"), element("pre", content, "bg-slate-800 whitespace-pre-wrap break-words p-3"));
     }

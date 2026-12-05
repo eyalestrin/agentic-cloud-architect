@@ -5,6 +5,7 @@ A local, requirements-first assistant with a CLI and browser interface. It compa
 **Quick Start:** See [QUICKSTART.md](./QUICKSTART.md) for the fastest way to get started with the web interface.
 
 Choose your approach:
+- **VS Code webview** - Select VS Code models in the interface; see [VS Code webview setup](#vs-code-webview-setup)
 - **Web Interface** (easiest) - Run `python3 architect.py web` and open `http://127.0.0.1:8000` in your browser
 - **VS Code + Copilot** (most integrated) - Configure the MCP server and use in chat - see [IDE host-model quickstart](#ide-host-model-quickstart)
 - **CLI** (scripting) - Run `python3 architect.py run` for an interactive terminal workflow
@@ -16,7 +17,7 @@ Choose your approach:
 - Python 3.11 or later and pip. All subsequent `python` examples mean **`python3` on Linux/macOS** or **`py` in Windows Command Prompt**. Run `python3 --version` / `python3 -m pip --version` or `py --version` / `py -m pip --version` to check. Install pip or a compatible Python version using your OS's package manager or the official Python installer if necessary.
 - Graphviz `dot` on PATH for PNG rendering. Install it using the commands below, reopen the terminal if needed, and run `dot -V`. Installing OS packages may require administrator privileges and configured package repositories.
 - Internet access to the three cloud documentation sites, pricing APIs, remote model endpoints when used, and (for the interface styling) Tailwind's CDN. Local Ollama inference does not require an internet connection once the models are downloaded.
-- CLI, web and MCP endpoint mode need two OpenAI-compatible chat-completions models supporting JSON-object responses and the appropriate credentials. Alternatively, MCP host mode requires a host that supports model sampling and supplies two distinct reported model IDs. Different IDs do not guarantee independent review; see [Use inside an AI assistant](#use-inside-an-ai-assistant).
+- CLI, standalone browser and MCP endpoint mode need two OpenAI-compatible chat-completions models supporting JSON-object responses and the appropriate credentials. The VS Code webview uses available VS Code models instead; MCP host mode requires a host that supports model sampling and supplies two distinct reported model IDs. Different IDs do not guarantee independent review.
 - Optional: Terraform CLI on PATH for formatting; the Google Cloud Billing Catalog API and Application Default Credentials for GCP pricing; AWS credentials with `pricing:GetProducts` for AWS Price List API access. Azure retail pricing is publicly accessible. AWS pricing uses the `us-east-1` pricing API endpoint regardless of deployment region.
 
 Install Graphviz for the host OS:
@@ -58,11 +59,11 @@ For all remaining `python architect.py` examples, substitute **`python3`** on Li
 
 ## Running the Agent
 
-After installation, choose one of three interfaces:
+After installation, choose an interface:
 
 ### Web Interface (Recommended for most users)
 
-No model configuration or MCP setup required—just configure your preferred models and start.
+The standalone browser interface does not use MCP, but it requires two configured model endpoints. Follow [Choose model endpoints](#choose-model-endpoints) before starting.
 
 ```sh
 # Linux/macOS
@@ -74,9 +75,7 @@ py architect.py web
 
 Open `http://127.0.0.1:8000` in your browser. See [QUICKSTART.md](./QUICKSTART.md) for a detailed walkthrough.
 
-**Optional flags:**
-- `--port 9000` - Use a different port (default: 8000)
-- `--host 0.0.0.0` - Listen on all network interfaces (not recommended for public networks)
+The launcher binds only to localhost on port 8000 and does not support `--host` or `--port`.
 
 ### CLI (Terminal-based)
 
@@ -100,9 +99,28 @@ Integrate with GitHub Copilot and VS Code—see [IDE host-model quickstart](#ide
 
 | How you run it | Model setup |
 |---|---|
+| **VS Code webview** | Select two available VS Code language models in the webview; see [setup](#vs-code-webview-setup). |
 | **Web interface (easiest)** | Configure two model endpoints and their credentials, following [Choose model endpoints](#choose-model-endpoints). |
 | **VS Code with Copilot** (host mode, MCP) | **No separate model endpoint or API key.** Follow the [IDE host-model quickstart](#ide-host-model-quickstart); skip the endpoint sections below. |
 | **CLI or IDE endpoint mode** | Configure two model endpoints and their credentials, following [Choose model endpoints](#choose-model-endpoints). |
+
+### VS Code webview setup
+
+This mode opens the existing workflow inside VS Code and uses the VS Code Language Model API. It does not need `LLM_API_KEY`, an MCP server, or a separately started web server. It requires VS Code 1.90 or later, a trusted workspace, and at least two distinct models made available to extensions by VS Code. The models available to an extension may differ from the chat picker. VS Code may request model-access consent; account policies, quotas and charges apply.
+
+1. Install the project dependencies and Graphviz as described above, in the environment where the workspace runs. Open this project folder in VS Code. For a remote workspace, build and install the extension in the appropriate remote environment.
+2. With Node.js 22 or later installed, run in the VS Code terminal from the project root:
+
+   ```sh
+   npm ci --prefix vscode-extension
+   npm run package --prefix vscode-extension
+   ```
+
+3. In the Extensions view, select **... → Install from VSIX...** and choose `vscode-extension/agentic-cloud-architect-0.1.0.vsix`. Install it on the workspace host when prompted. Alternatively, in the workspace terminal run `code --install-extension vscode-extension/agentic-cloud-architect-0.1.0.vsix`. Reload VS Code if requested.
+4. Run **Cloud Architect: Open with VS Code Models** from the Command Palette, and approve VS Code's access request if shown. Select different research and review models in the webview. Review the data-sharing notice before starting.
+5. On Windows, or if `python3` is not the interpreter used for installation, set **Cloud Architect: Python** to the absolute path of that non-virtual-environment Python executable in VS Code settings. Reopen the webview after changing it.
+
+Closing the webview stops its local Python server and model bridge. Both listen only on loopback and use a temporary token; they are not intended to isolate mutually untrusted processes running as the same OS user. Inputs and generated architecture are sent to the selected model providers. Model responses must match the requested JSON schema; invalid responses and unavailable models are reported, not silently replaced. Different model IDs do not guarantee independent review. This integration is tested with mock VS Code model responses, not a live Copilot account.
 
 ### IDE host-model quickstart
 
@@ -136,7 +154,7 @@ Host mode is available **only through the MCP integration**, not by running `pyt
 
 ## Choose model endpoints
 
-**Skip this section when using IDE host mode.** These instructions apply only to the CLI, web interface and IDE endpoint mode.
+**Skip this section when using the VS Code webview or IDE host mode.** These instructions apply only to the CLI, standalone browser and IDE endpoint mode.
 
 The CLI, web interface and MCP endpoint mode need a research model and a review model. You can use Gemini for both, local Ollama for both, or Gemini for one and Ollama for the other. The same endpoint/model pair is rejected; two model names on the same endpoint are accepted, but do not guarantee independent review or unbiased results. No OpenAI subscription is required for these choices. MCP host mode is an alternative; see [Use inside an AI assistant](#use-inside-an-ai-assistant).
 

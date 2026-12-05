@@ -8,7 +8,7 @@ The web interface is the easiest way to use the Agentic Cloud Architect. No MCP 
 
 1. Python 3.11 or later
 2. Graphviz (for architecture diagrams)
-3. Two model endpoints configured (or use host mode in VS Code)
+3. Two model endpoints configured. To use VS Code models instead, follow [VS Code webview setup](./README.md#vs-code-webview-setup).
 
 ### Installation
 
@@ -34,14 +34,7 @@ py architect.py web
 
 The web server will start on `http://127.0.0.1:8000`. Open this URL in your browser.
 
-**Optional flags:**
-- `--host 0.0.0.0` - Listen on all network interfaces (not recommended for public networks)
-- `--port 9000` - Use a different port (default: 8000)
-
-Example:
-```bash
-python3 architect.py web --port 9000
-```
+The launcher accepts neither `--host` nor `--port`; this interface is local-only.
 
 ### Using the Web Interface
 
@@ -50,7 +43,7 @@ python3 architect.py web --port 9000
    - Target regions / data residency
    - Compliance frameworks (GDPR, HIPAA, etc.)
    - Availability, RTO, and RPO requirements
-3. **Click "Start Architecture Review"**
+3. **Click "Start assessment"**
 4. **Answer clarification questions** if the agent needs more details
 5. **Review the provider comparison** and select your preferred cloud provider
 6. **Review the architecture design** including:
@@ -64,16 +57,14 @@ python3 architect.py web --port 9000
 All artifacts are saved to your chosen output directory:
 - `architecture.png` - Visual architecture diagram
 - `terraform.zip` - Terraform HCL drafts (if generated)
-- `evaluation.json` - Detailed provider comparison
-- `design.json` - Recommended architecture design
-- `costs.json` - Pricing analysis
-- `review.json` - Security/compliance critique
+- `requirements.json` - Captured requirements
+- `result.json` - Provider comparison, design, pricing evidence, and review
 
 ---
 
 ## Using the CLI
 
-For non-interactive or scripted workflows:
+For an interactive terminal workflow:
 
 ```bash
 # Linux/macOS
@@ -138,7 +129,7 @@ python3 architect.py install
 ### Web server won't start
 
 - Ensure port 8000 is not in use: `lsof -i :8000` (macOS/Linux)
-- Use a different port: `python3 architect.py web --port 9000`
+- Stop the process using port 8000, or use the VS Code webview, which selects an available local port.
 
 ### Graphviz not found
 

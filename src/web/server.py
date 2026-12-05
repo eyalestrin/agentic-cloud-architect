@@ -1,7 +1,11 @@
 import json
+import os
+import secrets
 import threading
+from contextlib import nullcontext
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -12,7 +16,8 @@ from .. import llm
 from ..agent import build_graph, generate_terraform
 from ..sessions import new_session, valid_thread_id
 from ..state import ArchitectureRequest, Evaluation
-from .schemas import ClarificationResponse, ProviderResponse
+from .schemas import ClarificationResponse, ProviderResponse, WebArchitectureRequest
+from .vscode_backend import VSCodeBackend, bridge_config, bridge_request
 
 ROOT = Path(__file__).resolve().parents[2]
 app = FastAPI(title="Agentic Cloud Architect")
@@ -25,7 +30,8 @@ sessions: dict[str, dict] = {}
 async def local_only(request: Request, call_next):
     host = request.headers.get("host", "").split(":")[0]
     origin = request.headers.get("origin")
-    if host not in {"localhost", "127.0.0.1", "testserver"} or (origin and origin not in {
+    token = os.environ.get("ARCHITECT_VSCODE_TOKEN")
+    if (token and not secrets.compare_digest(request.headers.get("authorization", ""), f"Bearer {token}")) or host not in {"localhost", "127.0.0.1", "testserver"} or (origin and origin not in {
         f"http://{request.headers.get('host')}", f"https://{request.headers.get('host')}"
     }):
         from fastapi.responses import JSONResponse
@@ -47,15 +53,31 @@ def index():
 
 
 @app.post("/api/sessions")
-def create_session(request: ArchitectureRequest):
+def create_session(request: WebArchitectureRequest):
     try:
-        llm.configuration()
-        llm.configuration(True)
-        thread_id, state = new_session(request)
-    except (ValueError, OSError, RuntimeError) as exc:
+        backend = None
+        if bridge_config():
+            backend = VSCodeBackend(request.research_model, request.review_model)
+        else:
+            llm.configuration()
+            llm.configuration(True)
+        thread_id, state = new_session(ArchitectureRequest.model_validate(
+            request.model_dump(exclude={"research_model", "review_model"})))
+    except (ValueError, OSError, RuntimeError, httpx.HTTPError) as exc:
         raise HTTPException(400, str(exc)) from exc
-    sessions[thread_id] = {"initial": state, "pending": state, "gate": None, "lock": threading.Lock()}
+    sessions[thread_id] = {"initial": state, "pending": state, "gate": None, "lock": threading.Lock(),
+                           "backend": backend}
     return {"thread_id": thread_id}
+
+
+@app.get("/api/models")
+def models():
+    if not bridge_config():
+        return {"source": "endpoints", "models": []}
+    try:
+        return {"source": "vscode", "models": bridge_request("/models")}
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        raise HTTPException(502, f"VS Code model bridge failed: {exc}") from exc
 
 
 @app.get("/api/sessions/{thread_id}/stream")
@@ -73,7 +95,13 @@ def stream(thread_id: str):
     def events():
         lock_held = True
         try:
-            for update in graph.stream(command, config, stream_mode="updates"):
+            updates = iter(graph.stream(command, config, stream_mode="updates"))
+            while True:
+                try:
+                    with llm.use_backend(session["backend"]) if session["backend"] else nullcontext():
+                        update = next(updates)
+                except StopIteration:
+                    break
                 if "__interrupt__" in update:
                     gate = update["__interrupt__"][0].value
                     session["gate"] = gate
@@ -91,7 +119,8 @@ def stream(thread_id: str):
                     "totals": Evaluation.model_validate(state["evaluation"]).totals(),
                     "evaluation": state["evaluation"], "design": state["design"],
                     "costs": state["costs"], "review": state["review"],
-                    "research_model": llm.configuration()[1], "review_model": llm.configuration(True)[1],
+                    "research_model": session["backend"].model_name() if session["backend"] else llm.configuration()[1],
+                    "review_model": session["backend"].model_name(True) if session["backend"] else llm.configuration(True)[1],
                     "diagram_url": f"/api/artifacts/{thread_id}/architecture.png",
                 })}
         except Exception as exc:
@@ -139,7 +168,8 @@ def terraform(thread_id: str):
         raise HTTPException(409, "Session is busy")
     try:
         snapshot = graph.get_state({"configurable": {"thread_id": thread_id}})
-        result = generate_terraform(snapshot.values)
+        with llm.use_backend(session["backend"]) if session["backend"] else nullcontext():
+            result = generate_terraform(snapshot.values)
         return {**result, "terraform_zip_url": f"/api/artifacts/{thread_id}/terraform.zip"}
     except Exception as exc:
         raise HTTPException(500, f"Terraform generation failed: {type(exc).__name__}: {exc}") from exc

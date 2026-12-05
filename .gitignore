@@ -8,3 +8,5 @@ dist/
 references/generated/
 .architect-deps/
 .architect-install-*/
+node_modules/
+*.vsix

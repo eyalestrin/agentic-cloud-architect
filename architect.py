@@ -103,6 +103,19 @@ def main() -> None:
                 raise ValueError("Usage: architect.py web")
             import uvicorn
             uvicorn.run("src.web.server:app", host="127.0.0.1", port=8000)
+        elif command == "vscode-web":
+            if args[1:]:
+                raise ValueError("Usage: architect.py vscode-web")
+            import socket
+            import uvicorn
+            from src.web.vscode_backend import bridge_config
+            if not bridge_config():
+                raise RuntimeError("The VS Code extension must start this command.")
+            sock = socket.socket()
+            sock.bind(("127.0.0.1", 0))
+            sock.listen(128)
+            print(f"ARCHITECT_PORT={sock.getsockname()[1]}", flush=True)
+            uvicorn.Server(uvicorn.Config("src.web.server:app", log_level="warning")).run(sockets=[sock])
         elif command == "test":
             marker = json.loads((DEPENDENCIES / MARKER).read_text(encoding="utf-8"))
             if not marker.get("tests"):

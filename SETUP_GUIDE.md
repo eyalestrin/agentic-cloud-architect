@@ -78,9 +78,7 @@ py architect.py web
 
 The server starts on `http://127.0.0.1:8000`
 
-**Optional flags:**
-- `--port 9000` - Use port 9000 instead of 8000
-- `--host 0.0.0.0` - Listen on all network interfaces (not recommended for public networks)
+The launcher is local-only and does not accept `--host` or `--port`. For VS Code models instead of endpoint credentials, see [VS Code webview setup](./README.md#vs-code-webview-setup).
 
 ### 5. Use the Web Interface
 
@@ -321,18 +319,13 @@ python3 architect.py install
 
 ### Issue: Web server won't start / "Address already in use"
 
-**Solution:**
-```bash
-# Use a different port
-python3 architect.py web --port 9000
-```
+**Solution:** Stop the process using port 8000, or use the VS Code webview, which selects an available local port.
 
 ### Issue: Model configuration errors / "RuntimeError: No model configured"
 
 **Solution:**
 1. Check environment variables are set:
    ```bash
-   echo $LLM_API_KEY
    echo $LLM_MODEL
    ```
 
@@ -344,7 +337,7 @@ python3 architect.py web --port 9000
 
 ### Issue: "Local same-origin access only" error in web interface
 
-**Solution:** Only access the web interface on `localhost` or `127.0.0.1`. Access from other machines requires `--host 0.0.0.0`.
+**Solution:** Only access the standalone web interface on `localhost` or `127.0.0.1`; remote access is not supported.
 
 ### Issue: Web interface loads but can't create sessions
 

@@ -1,0 +1,28 @@
+{
+  "name": "agentic-cloud-architect",
+  "displayName": "Agentic Cloud Architect",
+  "description": "Open the architecture workflow with VS Code language models.",
+  "version": "0.1.0",
+  "publisher": "agentic-cloud-architect",
+  "repository": { "type": "git", "url": "https://github.com/eyalestrin/agentic-cloud-architect.git" },
+  "engines": { "vscode": "^1.90.0" },
+  "extensionKind": ["workspace"],
+  "main": "./extension.js",
+  "scripts": { "package": "vsce package --skip-license" },
+  "devDependencies": { "@vscode/vsce": "^4.1.1" },
+  "contributes": {
+    "commands": [
+      { "command": "cloudArchitect.open", "title": "Cloud Architect: Open with VS Code Models" }
+    ],
+    "configuration": {
+      "title": "Cloud Architect",
+      "properties": {
+        "cloudArchitect.python": {
+          "type": "string",
+          "default": "python3",
+          "description": "Non-virtual-environment Python executable used to install the project dependencies."
+        }
+      }
+    }
+  }
+}

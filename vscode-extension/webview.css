@@ -1,0 +1,14 @@
+body { background: var(--vscode-editor-background); color: var(--vscode-editor-foreground); font-family: var(--vscode-font-family); }
+main { max-width: 72rem; margin: auto; padding: 1.5rem; }
+section, form { margin: 1rem 0; }
+label { display: block; margin: .75rem 0; }
+input, textarea, select { box-sizing: border-box; display: block; width: 100%; margin-top: .25rem; padding: .5rem; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
+button { padding: .5rem 1rem; color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: 0; cursor: pointer; }
+button:disabled { opacity: .5; }
+a { color: var(--vscode-textLink-foreground); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+table { width: 100%; text-align: left; }
+th, td { padding: .5rem; border-bottom: 1px solid var(--vscode-panel-border); }
+img { max-width: 100%; }
+.hidden { display: none; }
+#error { color: var(--vscode-errorForeground); white-space: pre-wrap; }

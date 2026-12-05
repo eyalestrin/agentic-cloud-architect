@@ -13,3 +13,8 @@ class ClarificationResponse(BaseModel):
 class ProviderResponse(BaseModel):
     provider: str
     reason: str = ""
+
+
+class WebArchitectureRequest(ArchitectureRequest):
+    research_model: str = ""
+    review_model: str = ""

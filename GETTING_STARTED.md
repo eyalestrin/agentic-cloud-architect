@@ -132,7 +132,7 @@ See [README.md IDE section](./README.md#ide-host-model-quickstart)
 3. Answer **clarification questions**
 4. Review the **provider comparison** and pick your preferred cloud
 5. Review the **architecture design**
-6. Download the **diagram and design docs**
+6. Download the **diagram** and review the saved result JSON
 7. *(Optional)* Request **Terraform generation**
 
 ---
@@ -144,10 +144,8 @@ After running, you'll find in your output directory:
 | File | What it is |
 |------|-----------|
 | `architecture.png` | Visual diagram of your architecture |
-| `evaluation.json` | Detailed provider comparison |
-| `design.json` | Recommended services and configuration |
-| `costs.json` | Pricing estimates |
-| `review.json` | Security and compliance analysis |
+| `requirements.json` | Captured requirements |
+| `result.json` | Comparison, design, pricing evidence, and review |
 | `terraform.zip` | *(Optional)* Terraform HCL files |
 
 ---
@@ -170,16 +168,13 @@ The generated code is a draft, not production-ready infrastructure.
 A: No. They're independent. Use one or the other.
 
 **Q: Can I use the web interface without configuring models?**
-A: No, all three interfaces need models configured. Only VS Code MCP host mode is different.
+A: The standalone browser needs endpoints configured. The [VS Code webview](./README.md#vs-code-webview-setup) can use models available to VS Code without separate endpoint credentials.
 
 **Q: What if I don't have an API key?**
-A: Use local Ollama instead. It's free and works offline.
+A: Local Ollama is an option for model inference; the workflow still accesses cloud documentation and pricing services.
 
 **Q: Where are my files saved?**
 A: Wherever you specify during the workflow (defaults to ~/agentic-cloud-architect/).
-
-**Q: Can I run this in Docker?**
-A: Yes, but see SETUP_GUIDE.md for instructions.
 
 ---
 

@@ -105,6 +105,94 @@ def test_web_sse_pause_resume_and_provider_gate(tmp_path, monkeypatch):
     assert '"research_model": "research"' in response.text
 
 
+def test_web_vscode_models_follow_session_through_gates(tmp_path, monkeypatch):
+    from src.web import server
+    from src import llm
+
+    mock_integrations(monkeypatch)
+    original_ask = llm.ask
+    observed = []
+
+    class FakeBackend:
+        def __init__(self, research, review):
+            self.research, self.review = research, review
+
+        def model_name(self, secondary=False):
+            return self.review if secondary else self.research
+
+    def ask(skill, data, schema, secondary=False):
+        backend = llm._backend.get()
+        observed.append(backend.model_name(secondary))
+        return original_ask(skill, data, schema, secondary=secondary)
+
+    monkeypatch.setattr(llm, "ask", ask)
+    monkeypatch.setattr(server, "bridge_config", lambda: ("bridge", "token"))
+    monkeypatch.setattr(server, "VSCodeBackend", FakeBackend)
+    monkeypatch.setattr(server, "graph", agent.build_graph())
+    monkeypatch.setattr(server, "generate_terraform",
+                        lambda state: {"status": llm._backend.get().model_name(), "files": {}})
+    client = TestClient(server.app)
+    response = client.post("/api/sessions", json={"business_problem": "A resilient retail application",
+        "output_directory": str(tmp_path), "research_model": "vendor/research", "review_model": "vendor/review"})
+    assert response.status_code == 200
+    thread_id = response.json()["thread_id"]
+    stream_url = f"/api/sessions/{thread_id}/stream"
+    assert "event: clarification_required" in client.get(stream_url).text
+    assert client.post(f"/api/sessions/{thread_id}/clarify", json={"thread_id": thread_id,
+        "answers": {"residency": "EU", "technology_style": "creative"}}).status_code == 200
+    assert "event: provider_confirmation" in client.get(stream_url).text
+    assert client.post(f"/api/sessions/{thread_id}/provider", json={"provider": "AWS"}).status_code == 200
+    result = client.get(stream_url).text
+    assert "event: result" in result
+    assert '"research_model": "vendor/research"' in result
+    assert '"review_model": "vendor/review"' in result
+    assert observed == ["vendor/research", "vendor/research", "vendor/research", "vendor/review"]
+    assert client.post(f"/api/sessions/{thread_id}/terraform").json()["status"] == "vendor/research"
+    assert llm._backend.get() is None
+
+
+def test_vscode_model_selection_and_validation(monkeypatch):
+    from src.web import vscode_backend
+
+    monkeypatch.setattr(vscode_backend, "bridge_request", lambda path, payload=None: [
+        {"key": "vendor/one"}, {"key": "vendor/two"}])
+    with pytest.raises(ValueError, match="different"):
+        vscode_backend.VSCodeBackend("vendor/one", "vendor/one")
+    with pytest.raises(ValueError, match="no longer available"):
+        vscode_backend.VSCodeBackend("vendor/one", "missing")
+    backend = vscode_backend.VSCodeBackend("vendor/one", "vendor/two")
+    assert backend.model_name(True) == "vendor/two"
+    captured = []
+    def completion(path, payload=None):
+        captured.append(payload)
+        return {"content": '{"requirements":"workload","residency_specified":true,'
+                           '"technology_style_specified":true,"questions":[]}'}
+    monkeypatch.setattr(vscode_backend, "bridge_request", completion)
+    assert backend.ask("requirements", {"business_problem": "test"}, Discovery).requirements == "workload"
+    assert captured[0]["model"] == "vendor/one"
+    monkeypatch.setattr(vscode_backend, "bridge_request", lambda path, payload=None: {"content": "{}"})
+    with pytest.raises(ValueError):
+        backend.ask("requirements", {}, Discovery, secondary=True)
+
+
+def test_vscode_bridge_rejects_non_loopback_url(monkeypatch):
+    from src.web.vscode_backend import bridge_config
+
+    monkeypatch.setenv("ARCHITECT_VSCODE_TOKEN", "token")
+    monkeypatch.setenv("ARCHITECT_VSCODE_BRIDGE_URL", "http://127.0.0.1:1234@elsewhere/")
+    with pytest.raises(RuntimeError, match="Invalid"):
+        bridge_config()
+
+
+def test_vscode_web_server_requires_bridge_token(monkeypatch):
+    from src.web import server
+
+    monkeypatch.setenv("ARCHITECT_VSCODE_TOKEN", "test-token")
+    client = TestClient(server.app)
+    assert client.get("/").status_code == 403
+    assert client.get("/", headers={"Authorization": "Bearer test-token"}).status_code == 200
+
+
 def test_default_output_and_utf8_requirements(tmp_path, monkeypatch):
     home = tmp_path / "user home"
     home.mkdir()

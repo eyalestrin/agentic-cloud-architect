@@ -25,7 +25,11 @@
     </div>
     <details><summary>Advanced technical constraints</summary><textarea name="existing_constraints" rows="3" class="block w-full mt-2 rounded bg-slate-800 p-3" placeholder="Team skills, identity, hybrid connectivity, latency, throughput..."></textarea></details>
     <label class="block">Reuse requirements JSON <input type="file" id="import" accept=".json,application/json" class="block mt-2"></label>
-    <p class="text-sm text-amber-300">Your requirements and architecture will be sent to both configured LLM endpoints. Do not enter secrets or sensitive data.</p>
+    <div id="model-selection" class="hidden space-y-3">
+      <label class="block">Research model <select id="research-model" name="research_model" class="block w-full mt-2 rounded bg-slate-800 p-2"></select></label>
+      <label class="block">Review model <select id="review-model" name="review_model" class="block w-full mt-2 rounded bg-slate-800 p-2"></select></label>
+    </div>
+    <p id="data-disclosure" class="text-sm text-amber-300">Your requirements and architecture will be sent to both configured LLM endpoints. Do not enter secrets or sensitive data.</p>
     <button class="bg-cyan-600 hover:bg-cyan-500 rounded px-4 py-2 font-semibold">Start assessment</button>
   </form>
   <section id="progress" class="hidden bg-slate-900 rounded-xl p-6"><h2 class="font-bold text-xl">Progress</h2><ol id="steps" class="mt-2 text-slate-300"></ol></section>

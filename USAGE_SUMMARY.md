@@ -104,7 +104,7 @@ architect.py (single launcher)
 3. Answer clarification questions
 4. Review and select provider
 5. Review architecture design
-6. Download artifacts (PNG diagram, JSON files)
+6. Download the PNG diagram; JSON results are saved in the output directory
 7. Optionally request Terraform generation
 
 **Output saved to:** Your chosen directory (defaults to `~/agentic-cloud-architect/`)
@@ -130,10 +130,8 @@ After running the agent, you'll find in your output directory:
 | File | Type | Purpose |
 |------|------|---------|
 | `architecture.png` | PNG | Visual architecture diagram |
-| `evaluation.json` | JSON | Detailed provider comparison with scores |
-| `design.json` | JSON | Recommended architecture and services |
-| `costs.json` | JSON | Pricing analysis and estimates |
-| `review.json` | JSON | Security and compliance review |
+| `requirements.json` | JSON | Captured requirements |
+| `result.json` | JSON | Comparison, design, pricing evidence, and review |
 | `terraform.zip` | ZIP | Terraform HCL drafts (if requested) |
 
 ---
@@ -156,10 +154,10 @@ A: No. Choose one interface. They're independent and use the same backend.
 A: Yes! The web interface works standalone. Just configure your models and run `python3 architect.py web`.
 
 **Q: Why does the web interface need model configuration but MCP/VS Code doesn't?**
-A: MCP host mode uses Copilot's own models. Web and CLI need explicit endpoint configuration.
+A: The standalone browser and CLI need endpoint configuration. The [VS Code webview](./README.md#vs-code-webview-setup) and MCP host mode can use models available through VS Code instead.
 
 **Q: Can I access the web interface from another machine?**
-A: By default, only localhost. Use `--host 0.0.0.0` to allow network access (not recommended for public networks).
+A: No. The standalone server is designed for local single-user access only.
 
 **Q: Where are my architecture diagrams saved?**
 A: In the output directory you specify (defaults to ~/agentic-cloud-architect/session-{uuid}/)
@@ -187,7 +185,7 @@ python3 architect.py install
 |-------|----------|
 | "Module not found" | Run `python3 architect.py install` |
 | "dot: command not found" | Install Graphviz for your OS |
-| "Address already in use" | Use different port: `python3 architect.py web --port 9000` |
+| "Address already in use" | Stop the process using port 8000, or use the VS Code webview. |
 | "No model configured" | Set environment variables (see SETUP_GUIDE.md) |
 | "MCP server fails to load" | Check VS Code MCP configuration and trust prompt |
 
