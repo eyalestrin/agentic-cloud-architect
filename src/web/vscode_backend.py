@@ -66,4 +66,7 @@ class VSCodeBackend:
         })
         if not isinstance(result, dict) or not isinstance(result.get("content"), str):
             raise ValueError("VS Code returned an invalid model response.")
-        return schema.model_validate_json(result["content"])
+        content = result["content"].strip()
+        if not content:
+            raise ValueError("VS Code model returned an empty response. Try again.")
+        return schema.model_validate_json(content)

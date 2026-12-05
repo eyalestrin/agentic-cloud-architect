@@ -86,6 +86,9 @@ class HostBackend:
             raise ToolError("The IDE returned a non-text model response.")
         if response.stop_reason == "maxTokens":
             raise ToolError("The IDE model response was truncated; try a model with a larger output limit.")
+        content = response.content.text.strip()
+        if not content:
+            raise ToolError("The IDE model returned an empty response. Try again.")
         if secondary:
             if model.casefold() == self.models.research_model.casefold():
                 raise ToolError("The IDE selected the research model for review. Select a different review model and start a new session.")
@@ -94,7 +97,7 @@ class HostBackend:
         elif self.models.research_model and model != self.models.research_model:
             raise ToolError("The IDE changed the research model during this session.")
         try:
-            result = schema.model_validate_json(response.content.text)
+            result = schema.model_validate_json(content)
         except ValidationError as exc:
             raise ToolError(f"The IDE model returned invalid {schema.__name__} JSON: {exc}") from exc
         if secondary:

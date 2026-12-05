@@ -62,14 +62,29 @@ def ask(skill: str, data: dict, schema: type[T], *, secondary: bool = False) -> 
         return backend.ask(skill, data, schema, secondary=secondary)
     url, model, key = configuration(secondary)
     system = system_prompt(skill, schema)
-    with httpx.Client(timeout=180) as client:
-        response = client.post(
-            f"{url}/chat/completions",
-            headers={"Authorization": f"Bearer {key}"},
-            json={"model": model, "response_format": {"type": "json_object"},
-                  "messages": [{"role": "system", "content": system},
-                               {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]},
-        )
-        response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
-    return schema.model_validate_json(content)
+    max_retries = 3
+    last_error = None
+    for attempt in range(max_retries):
+        with httpx.Client(timeout=180) as client:
+            response = client.post(
+                f"{url}/chat/completions",
+                headers={"Authorization": f"Bearer {key}"},
+                json={"model": model, "response_format": {"type": "json_object"},
+                      "messages": [{"role": "system", "content": system},
+                                   {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]},
+            )
+            response.raise_for_status()
+            content = response.json()["choices"][0]["message"]["content"]
+        if not content or not content.strip():
+            last_error = f"Empty response from model (attempt {attempt + 1}/{max_retries})"
+            if attempt < max_retries - 1:
+                continue
+            raise ValueError(f"Model returned empty response after {max_retries} attempts")
+        try:
+            return schema.model_validate_json(content)
+        except Exception as exc:
+            last_error = str(exc)
+            if attempt < max_retries - 1:
+                continue
+            raise ValueError(f"Model returned invalid {schema.__name__} JSON after {max_retries} attempts: {last_error}") from exc
+    raise ValueError(f"Failed to get valid response: {last_error}")
