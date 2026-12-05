@@ -1,4 +1,4 @@
-"""Install and run the project without modifying the Python environment."""
+"""Install and run the project with a non-virtual-environment Python interpreter."""
 
 import json
 import platform
@@ -79,6 +79,8 @@ def activate() -> None:
 def main() -> None:
     if sys.version_info < (3, 11):
         raise RuntimeError("Python 3.11 or later is required.")
+    if sys.prefix != sys.base_prefix:
+        raise RuntimeError("Virtual environments are not supported. Use a non-virtual-environment Python interpreter.")
     args = sys.argv[1:]
     command = args[0] if args else "run"
     if command == "install":

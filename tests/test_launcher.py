@@ -73,3 +73,12 @@ def test_activate_checks_runtime(install_root, monkeypatch):
     monkeypatch.setattr(architect, "runtime", lambda: {"platform": "different"})
     with pytest.raises(RuntimeError, match="runtime or platform changed"):
         architect.activate()
+
+
+@pytest.mark.parametrize("command", ["install", "uninstall", "mcp", "test"])
+def test_launcher_rejects_virtual_environment(command, monkeypatch):
+    monkeypatch.setattr(sys, "prefix", "/virtual/environment")
+    monkeypatch.setattr(sys, "base_prefix", "/system/python")
+    monkeypatch.setattr(sys, "argv", ["architect.py", command])
+    with pytest.raises(RuntimeError, match="Virtual environments are not supported"):
+        architect.main()
