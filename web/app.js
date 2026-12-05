@@ -11,11 +11,17 @@ const element = (tag, text, className = "") => {
   const el = document.createElement(tag); el.textContent = text; el.className = className; return el;
 };
 
+if (window.architectWebview) $("browser-mode").classList.add("hidden");
+
 async function loadModels() {
   const response = await fetch("/api/models");
   if (!response.ok) throw new Error((await response.json()).detail || response.statusText);
   const data = await response.json();
-  if (data.source !== "vscode") return;
+  if (data.source !== "vscode") {
+    $("browser-mode").classList.remove("hidden");
+    return;
+  }
+  $("browser-mode").classList.add("hidden");
   $("data-disclosure").textContent = "Your requirements and architecture will be sent to the selected VS Code model providers. Usage may incur charges. Do not enter secrets or sensitive data.";
   if (data.models.length < 2) throw new Error("VS Code must make at least two models available. Check access and reopen the extension.");
   for (const id of ["research-model", "review-model"]) {

@@ -34,6 +34,8 @@ py architect.py web
 
 The web server will start on `http://127.0.0.1:8000`. Open this URL in your browser.
 
+If you see `Set LLM_MODEL and LLM_API_KEY before starting`, configure both endpoints in the server's terminal and restart the server. To use VS Code models instead, do not open this URL; follow the [VS Code webview setup](./README.md#vs-code-webview-setup) and run **Cloud Architect: Open with VS Code Models**.
+
 The launcher accepts neither `--host` nor `--port`; this interface is local-only.
 
 ### Using the Web Interface

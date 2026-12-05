@@ -59,8 +59,17 @@ def create_session(request: WebArchitectureRequest):
         if bridge_config():
             backend = VSCodeBackend(request.research_model, request.review_model)
         else:
-            llm.configuration()
-            llm.configuration(True)
+            try:
+                llm.configuration()
+                llm.configuration(True)
+            except RuntimeError as exc:
+                raise HTTPException(
+                    400,
+                    f"{exc} This browser uses model endpoints, not VS Code models. "
+                    "Configure both endpoints in the server's environment and restart it, "
+                    "or install the VS Code extension and run "
+                    "'Cloud Architect: Open with VS Code Models' inside VS Code.",
+                ) from exc
         thread_id, state = new_session(ArchitectureRequest.model_validate(
             request.model_dump(exclude={"research_model", "review_model"})))
     except (ValueError, OSError, RuntimeError, httpx.HTTPError) as exc:

@@ -105,6 +105,29 @@ def test_web_sse_pause_resume_and_provider_gate(tmp_path, monkeypatch):
     assert '"research_model": "research"' in response.text
 
 
+@pytest.mark.parametrize("configured_research,missing_variable", [
+    (False, "LLM_MODEL"), (True, "REVIEW_LLM_MODEL"),
+])
+def test_browser_model_configuration_error_explains_vscode_option(monkeypatch, configured_research, missing_variable):
+    from src.web import server
+
+    for name in ("ARCHITECT_VSCODE_BRIDGE_URL", "ARCHITECT_VSCODE_TOKEN", "LLM_MODEL", "LLM_API_KEY",
+                 "REVIEW_LLM_MODEL", "REVIEW_LLM_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    if configured_research:
+        monkeypatch.setenv("LLM_MODEL", "research")
+        monkeypatch.setenv("LLM_API_KEY", "not-a-real-key")
+    response = TestClient(server.app).post("/api/sessions", json={
+        "business_problem": "A resilient retail application",
+    })
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert missing_variable in detail
+    assert "restart" in detail
+    assert "Cloud Architect: Open with VS Code Models" in detail
+    assert "not-a-real-key" not in detail
+
+
 def test_web_vscode_models_follow_session_through_gates(tmp_path, monkeypatch):
     from src.web import server
     from src import llm

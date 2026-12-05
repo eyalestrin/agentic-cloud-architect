@@ -77,6 +77,8 @@ Open `http://127.0.0.1:8000` in your browser. See [QUICKSTART.md](./QUICKSTART.m
 
 The launcher binds only to localhost on port 8000 and does not support `--host` or `--port`.
 
+If the page reports `Set LLM_MODEL and LLM_API_KEY before starting`, configure the research and review endpoints in the terminal running the server, then restart it. For VS Code models, do not use the localhost URL: install the extension and run **Cloud Architect: Open with VS Code Models** inside VS Code, as described in [VS Code webview setup](#vs-code-webview-setup).
+
 ### CLI (Terminal-based)
 
 For interactive terminal workflows or scripting:

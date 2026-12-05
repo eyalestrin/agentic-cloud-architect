@@ -150,3 +150,34 @@ test("webview transport reconstructs split SSE lines and closes streams", () => 
   source.close();
   assert.equal(sent.at(-1).kind, "cancel");
 });
+
+test("browser guidance is shown only for endpoint mode", async () => {
+  const script = fs.readFileSync(path.join(__dirname, "..", "web", "app.js"), "utf8");
+  for (const [source, isWebview] of [["endpoints", false], ["vscode", true]]) {
+    const elements = new Map();
+    const element = () => {
+      const classes = new Set();
+      return {
+        classList: { add: name => classes.add(name), remove: name => classes.delete(name),
+                     contains: name => classes.has(name) },
+        addEventListener() {}, append() {}, textContent: ""
+      };
+    };
+    const document = {
+      getElementById(id) {
+        if (!elements.has(id)) elements.set(id, element());
+        return elements.get(id);
+      },
+      createElement: element
+    };
+    const context = {
+      document, window: { architectWebview: isWebview },
+      fetch: async () => ({ ok: true, json: async () => ({
+        source, models: [{ key: "v/one", name: "One" }, { key: "v/two", name: "Two" }]
+      }) })
+    };
+    vm.runInNewContext(script, context);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(document.getElementById("browser-mode").classList.contains("hidden"), isWebview);
+  }
+});

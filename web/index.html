@@ -10,6 +10,11 @@
 <main class="max-w-6xl mx-auto p-6 space-y-6">
   <header><h1 class="text-3xl font-bold">Agentic Cloud Architect</h1>
     <p class="text-slate-400 mt-2">Start with the business problem. Compare clouds before selecting a provider.</p></header>
+  <div id="browser-mode" role="note" class="bg-slate-900 rounded-xl p-4 text-sm">
+    <strong>Standalone browser:</strong> This page requires two configured model endpoints. It cannot access VS Code models.
+    To use VS Code models instead, install the Cloud Architect extension and run
+    <strong>Cloud Architect: Open with VS Code Models</strong> in VS Code; do not open localhost:8000.
+  </div>
   <form id="intake" class="bg-slate-900 rounded-xl p-6 space-y-4">
     <label class="block">Business problem and workload
       <textarea name="business_problem" required minlength="20" rows="5" class="block w-full mt-2 rounded bg-slate-800 p-3" placeholder="Describe the business case in free text"></textarea>
