@@ -2,6 +2,8 @@
 
 A local, requirements-first assistant with a CLI and browser interface. It compares AWS, Azure and Google Cloud on six common pillars, asks for provider approval, designs the selected architecture, looks up list-price candidates, and asks a second model to challenge the result. Terraform generation is optional and requires a separate affirmative action.
 
+Start with [VS Code and Copilot](#ide-host-model-quickstart), or use the [CLI and web endpoint options](#choose-model-endpoints).
+
 **Status and limitations:** This is a prototype, not an architecture audit, unbiasedness guarantee, cost quote, or production-ready infrastructure generator. Scores and generated recommendations are model judgments; independent model review does not prove correctness. Source indexes are not full offline copies of provider frameworks. Check the linked official documents, current service/region availability, security controls, compliance, prices and model output independently. Pricing APIs return candidate meters; an illustrative line estimate appears only when units match, and must be checked for SKU, tiers, usage and currency. No reliable total is asserted. AWS and Google pricing lookups may require cloud credentials; errors are shown in the results. Terraform is a draft and is **never applied or provider-initialized automatically**. HCL parsing and `terraform fmt -check` do not replace `terraform validate`, security scanning, or a manual review.
 
 ## Prerequisites
@@ -49,7 +51,46 @@ The installer uses pip's `--target` to place dependencies in `.architect-deps/` 
 
 For all remaining `python architect.py` examples, substitute **`python3`** on Linux/macOS or **`py`** in Windows Command Prompt, and run from the project root. The launcher loads the project-local dependencies; direct `python -m src.cli` does not use this installation.
 
+## Choose how to run the agent
+
+| How you run it | Model setup |
+|---|---|
+| **VS Code with Copilot**, or another compatible IDE assistant, using **host mode** | **No separate model endpoint or API key.** Follow the [IDE host-model quickstart](#ide-host-model-quickstart); skip the endpoint sections below. |
+| CLI, web interface, or IDE **endpoint mode** | Configure two model endpoints and their credentials, following [Choose model endpoints](#choose-model-endpoints). |
+
+### IDE host-model quickstart
+
+1. Install the project and Graphviz as described above, then open the project folder in VS Code. If you previously uninstalled the project dependencies, run the installation command again. Sign in to GitHub Copilot and select the **Copilot** session target. In a remote workspace or container, install the prerequisites where the MCP server will run.
+2. In the VS Code terminal, find the absolute path of the **same Python interpreter used to install the project**:
+
+   ```sh
+   python3 -c "import sys; print(sys.executable)"
+   ```
+
+   On Windows Command Prompt, use `py -c "import sys; print(sys.executable)"`. Also find the absolute path of `architect.py` in your project folder. Use paths on the machine or remote environment where the server runs.
+3. Open the Command Palette (`Ctrl+Shift+P` on Windows/Linux, `Cmd+Shift+P` on macOS), run **Chat: Open Customizations**, select **MCP Servers**, then **Add Server** in the **User** group. Choose **Command (stdio)** and enter the launch command, replacing both paths with your own:
+
+   ```text
+   "/absolute/path/to/python3" "/absolute/path/to/agentic-cloud-architect/architect.py" mcp
+   ```
+
+   On Windows, use the absolute path to the Python executable and the project file, for example `"C:\path\to\python.exe" "C:\path\to\agentic-cloud-architect\architect.py" mcp`. Name the server `cloud-architect`, select **Global → Copilot Global**, and review the server trust prompt. Host mode needs no `env` section or separate Gemini, Ollama, or OpenAI credentials, but must be explicitly requested in step 6. If the UI differs, see [VS Code's MCP guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers) and [other host setup options](#connect-each-host).
+4. Start a new Copilot chat and ask: **“Use the cloud-architect MCP tool `architect_status` to check the connection.”** Expand the tool call and verify it returns `status: ready`. This confirms the server connection, **not** whether the host supports model sampling.
+5. To select the model for the **chat conversation**, use the model picker in the chat input field. Available models depend on your account and organization settings. This picker does **not** guarantee which models the host uses for the agent's separate research and review sampling requests.
+6. In chat, enter:
+
+   > Use cloud-architect in host model mode. First ask me for my business case, then ask for any missing residency and technology constraints, my output folder, and my preferred research and review models. Show each approval step.
+
+   Give two distinct model preferences available to your host. Research handles requirements, provider comparison, architecture and optional Terraform; the review model critiques the result. These are two workflow roles, not a separate selection for every task. Inspect the `start_architecture` call: `model_source` must be `host`, and both `research_model_hint` and `review_model_hint` must contain your preferences. Confirm data sharing only if you agree, and approve tool and sampling requests only after reviewing them.
+7. Answer the returned questions and explicitly choose the provider. Review the diagram, pricing evidence, critique and reported model IDs before deciding whether to request Terraform. If the host reports the same ID for both roles, the run stops; restart with different preferences or use endpoint mode. Different IDs do not guarantee independent models.
+
+The host chooses the actual models; preferences are hints, not guaranteed selections. A compatible sampling-capable host is required. This integration has been tested with mock MCP clients, **not** with a live VS Code/Copilot account, and may not be available in your session. See [host-mode limitations](#use-inside-an-ai-assistant).
+
+Host mode is available **only through the MCP integration**, not by running `python architect.py` or `python architect.py web`. The host's own access, policies, quotas and possible charges apply; no separate API key is required by this agent in host mode.
+
 ## Choose model endpoints
+
+**Skip this section when using IDE host mode.** These instructions apply only to the CLI, web interface and IDE endpoint mode.
 
 The CLI, web interface and MCP endpoint mode need a research model and a review model. You can use Gemini for both, local Ollama for both, or Gemini for one and Ollama for the other. The same endpoint/model pair is rejected; two model names on the same endpoint are accepted, but do not guarantee independent review or unbiased results. No OpenAI subscription is required for these choices. MCP host mode is an alternative; see [Use inside an AI assistant](#use-inside-an-ai-assistant).
 
@@ -195,9 +236,11 @@ set "REVIEW_LLM_MODEL=your-review-model"
 set "REVIEW_LLM_API_KEY=your-review-key"
 ```
 
-These settings last for the current terminal session. An OpenAI-compatible endpoint is required; Anthropic's native Messages API is not supported directly. Never commit credentials or paste them into the form. Check endpoint privacy, data retention and cost policies. The full business case, constraints, architecture, retrieved source indexes and pricing evidence are transmitted to the configured model endpoints. Only supply information you are authorized to share.
+These settings last for the current terminal session. In endpoint mode, an OpenAI-compatible endpoint is required; Anthropic's native Messages API is not supported directly. Never commit credentials or paste them into the form. Check endpoint privacy, data retention and cost policies. The full business case, constraints, architecture, retrieved source indexes and pricing evidence are transmitted to the configured model endpoints. Only supply information you are authorized to share.
 
-## Usage
+## CLI usage
+
+The CLI uses endpoint mode and requires the model environment variables above. To use the IDE's own models instead, follow the [IDE host-model quickstart](#ide-host-model-quickstart).
 
 ```sh
 python architect.py
@@ -215,7 +258,7 @@ On Windows, for example: `py architect.py --requirements "C:\Users\yourname\agen
 
 ### Web interface quickstart
 
-Set the environment variables above in the same terminal, then:
+The web interface also uses endpoint mode. Set the model environment variables above in the same terminal, then:
 
 ```sh
 python architect.py web
