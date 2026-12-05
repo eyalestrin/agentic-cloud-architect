@@ -57,9 +57,22 @@ The application requests Chat Completions with JSON-object mode and validates th
 
 ### Option 1: Gemini API
 
-1. Sign in to [Google AI Studio](https://aistudio.google.com/) and create a Gemini API key on the [API keys page](https://aistudio.google.com/apikey). Keep it private; do not paste it into chat or commit it.
+1. Sign in to [Google AI Studio](https://aistudio.google.com/) and create a Gemini API key on the [API keys page](https://aistudio.google.com/apikey). Select your project, for example **Default Gemini project**; if a key name is requested, choose a descriptive name such as `cloud-architect`. Copy the actual secret **API key value**, not the key name, project name, project ID or project number. Keep it private; do not paste it into chat or commit it. See [Google's API key instructions](https://aistudio.google.com/docs/api-key).
 2. Check [Gemini pricing](https://aistudio.google.com/docs/pricing) and your account's eligibility and rate limits. Selected models have a limited free tier; paid-tier usage may incur charges. Google states that free-tier content may be used to improve its products. Review the [terms](https://aistudio.google.com/docs/terms) before sending business information.
 3. Configure two different model IDs available to your account. The examples below use `gemini-4-hydrogen` and `gemini-3.8-flash`; check current availability and pricing. Both use Google's [OpenAI-compatible endpoint](https://aistudio.google.com/docs/openai), not an OpenAI API key.
+
+For Gemini in both stages, set these agent-specific variables:
+
+| Variable | Value |
+|---|---|
+| `LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| `LLM_MODEL` | Research model ID, for example `gemini-4-hydrogen` |
+| `LLM_API_KEY` | The secret Gemini API key value from AI Studio |
+| `REVIEW_LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| `REVIEW_LLM_MODEL` | A different review model ID, for example `gemini-3.8-flash` |
+| `REVIEW_LLM_API_KEY` | The same Gemini API key, if it can access the review model |
+
+The project is associated with the key in Google AI Studio; the agent does not require the project name or ID as a model environment variable. The agent reads `LLM_API_KEY` and `REVIEW_LLM_API_KEY`, not `GEMINI_API_KEY` automatically. If Gemini is used only for research and Ollama for review, put the Gemini key in `LLM_API_KEY` and use the Ollama placeholder `ollama` for `REVIEW_LLM_API_KEY` instead.
 
 On Ubuntu, Red Hat or macOS, in a terminal:
 
@@ -72,6 +85,8 @@ LLM_API_KEY="$(python3 -c 'import getpass; print(getpass.getpass("Gemini API key
 export LLM_API_KEY
 export REVIEW_LLM_API_KEY="$LLM_API_KEY"
 ```
+
+When prompted for `Gemini API key:`, paste the secret key value and press Enter. It will not be displayed; the last command copies it into the review variable without asking again.
 
 In Windows Command Prompt:
 
