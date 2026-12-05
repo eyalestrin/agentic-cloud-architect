@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agentic Cloud Architect</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+<main class="max-w-6xl mx-auto p-6 space-y-6">
+  <header><h1 class="text-3xl font-bold">Agentic Cloud Architect</h1>
+    <p class="text-slate-400 mt-2">Start with the business problem. Compare clouds before selecting a provider.</p></header>
+  <form id="intake" class="bg-slate-900 rounded-xl p-6 space-y-4">
+    <label class="block">Business problem and workload
+      <textarea name="business_problem" required minlength="20" rows="5" class="block w-full mt-2 rounded bg-slate-800 p-3" placeholder="Describe the business case in free text"></textarea>
+    </label>
+    <div class="grid md:grid-cols-2 gap-4">
+      <label>Data residency / target regions <input name="target_regions" class="block w-full mt-2 rounded bg-slate-800 p-3" placeholder="e.g. Frankfurt, Amsterdam; or none"></label>
+      <label>Compliance <input name="compliance_frameworks" class="block w-full mt-2 rounded bg-slate-800 p-3" placeholder="GDPR, HIPAA, PCI-DSS, SOC 2, ISO 27001"></label>
+      <label>Availability, RTO and RPO <input name="availability_rto_rpo" class="block w-full mt-2 rounded bg-slate-800 p-3" placeholder="e.g. 99.95%, RTO 1h, RPO 15m"></label>
+      <label>Monthly budget (USD) <input name="monthly_budget_usd" class="block w-full mt-2 rounded bg-slate-800 p-3" placeholder="e.g. 2500, or unknown"></label>
+      <label>Technology approach <select name="technology_style" class="block w-full mt-2 rounded bg-slate-800 p-3"><option value="">Ask me later</option><option>Conventional</option><option>Creative</option><option>No preference</option></select></label>
+      <label>Provider preference (optional) <select name="preferred_cloud_hint" class="block w-full mt-2 rounded bg-slate-800 p-3"><option>Unbiased (Evaluate AWS, Azure, GCP)</option><option>AWS</option><option>Azure</option><option>GCP</option></select></label>
+      <label>Output parent directory <input name="output_directory" class="block w-full mt-2 rounded bg-slate-800 p-3" placeholder="Default: ~/agentic-cloud-architect"></label>
+    </div>
+    <details><summary>Advanced technical constraints</summary><textarea name="existing_constraints" rows="3" class="block w-full mt-2 rounded bg-slate-800 p-3" placeholder="Team skills, identity, hybrid connectivity, latency, throughput..."></textarea></details>
+    <label class="block">Reuse requirements JSON <input type="file" id="import" accept=".json,application/json" class="block mt-2"></label>
+    <p class="text-sm text-amber-300">Your requirements and architecture will be sent to both configured LLM endpoints. Do not enter secrets or sensitive data.</p>
+    <button class="bg-cyan-600 hover:bg-cyan-500 rounded px-4 py-2 font-semibold">Start assessment</button>
+  </form>
+  <section id="progress" class="hidden bg-slate-900 rounded-xl p-6"><h2 class="font-bold text-xl">Progress</h2><ol id="steps" class="mt-2 text-slate-300"></ol></section>
+  <section id="gate" class="hidden bg-slate-900 rounded-xl p-6 space-y-3"></section>
+  <section id="results" class="hidden bg-slate-900 rounded-xl p-6 space-y-4">
+    <h2 class="font-bold text-xl">Results</h2>
+    <p id="models" class="text-slate-400"></p>
+    <div id="comparison" class="overflow-auto"></div>
+    <h3 class="font-semibold">Architecture and independent review</h3>
+    <pre id="details" class="whitespace-pre-wrap break-words bg-slate-800 p-4 rounded"></pre>
+    <a id="download" class="text-cyan-400 underline" download>Download diagram</a>
+    <img id="diagram" class="bg-white rounded max-w-full" alt="Proposed architecture">
+    <button id="terraform" class="bg-cyan-600 rounded px-4 py-2">I accept the result; generate Terraform draft</button>
+    <div id="terraform-result"></div>
+  </section>
+  <p id="error" role="alert" class="text-red-400 whitespace-pre-wrap"></p>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

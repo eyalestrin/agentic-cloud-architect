@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentic-cloud-architect"
+version = "0.1.0"
+description = "Human-reviewed, multi-cloud architecture assistant"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.32,<1",
+  "sse-starlette>=2.1,<4",
+  "langgraph>=0.2.50,<2",
+  "pydantic>=2.9,<3",
+  "httpx>=0.27,<1",
+  "beautifulsoup4>=4.12,<5",
+  "diagrams>=0.23.4,<1",
+  "boto3>=1.35,<2",
+  "google-cloud-billing>=1.13,<2",
+  "python-hcl2>=6,<8",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+cloud-architect = "src.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
