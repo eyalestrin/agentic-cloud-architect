@@ -1,6 +1,8 @@
 """Model backend for a locally connected VS Code extension."""
 
+import logging
 import os
+import time
 from typing import TypeVar
 from urllib.parse import urlsplit
 
@@ -9,6 +11,7 @@ from pydantic import BaseModel
 
 from .. import llm
 
+logger = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
 
@@ -59,14 +62,35 @@ class VSCodeBackend:
         return self.review if secondary else self.research
 
     def ask(self, skill: str, data: dict, schema: type[T], *, secondary: bool = False) -> T:
-        result = bridge_request("/completion", {
-            "model": self.model_name(secondary),
-            "instructions": llm.system_prompt(skill, schema),
-            "data": data,
-        })
-        if not isinstance(result, dict) or not isinstance(result.get("content"), str):
-            raise ValueError("VS Code returned an invalid model response.")
-        content = result["content"].strip()
-        if not content:
-            raise ValueError("VS Code model returned an empty response. Try again.")
-        return schema.model_validate_json(content)
+        model_name = self.model_name(secondary)
+        max_attempts = 3
+        last_error = None
+        
+        for attempt in range(max_attempts):
+            try:
+                result = bridge_request("/completion", {
+                    "model": model_name,
+                    "instructions": llm.system_prompt(skill, schema),
+                    "data": data,
+                })
+                if not isinstance(result, dict) or not isinstance(result.get("content"), str):
+                    raise ValueError("VS Code returned an invalid model response.")
+                content = result["content"].strip()
+                if not content:
+                    if attempt < max_attempts - 1:
+                        wait_time = 2 ** attempt
+                        logger.warning(f"VS Code model {model_name} returned empty response (attempt {attempt + 1}/{max_attempts}). Retrying in {wait_time}s...")
+                        time.sleep(wait_time)
+                        continue
+                    raise ValueError("VS Code model returned an empty response after all retry attempts.")
+                return schema.model_validate_json(content)
+            except Exception as exc:
+                last_error = exc
+                if attempt < max_attempts - 1:
+                    wait_time = 2 ** attempt
+                    logger.warning(f"VS Code model request failed (attempt {attempt + 1}/{max_attempts}): {exc}. Retrying in {wait_time}s...")
+                    time.sleep(wait_time)
+                    continue
+                raise
+        
+        raise ValueError(f"VS Code model request failed after {max_attempts} attempts: {last_error}")

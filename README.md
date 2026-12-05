@@ -4,6 +4,8 @@ A local, requirements-first assistant with a VS Code webview and MCP integration
 
 **Quick Start:** See [QUICKSTART.md](./QUICKSTART.md) for the fastest way to get started with the VS Code webview.
 
+**Having issues?** Check the [Troubleshooting](#troubleshooting) section below, or see [TROUBLESHOOTING_EMPTY_RESPONSE.md](./TROUBLESHOOTING_EMPTY_RESPONSE.md) for detailed guides.
+
 Choose your approach:
 - **VS Code webview** - Select VS Code models in the interface; see [VS Code webview setup](#vs-code-webview-setup)
 - **VS Code + Copilot** (most integrated) - Configure the MCP server and use in chat - see [IDE host-model quickstart](#ide-host-model-quickstart)
@@ -404,6 +406,206 @@ The AWS argument is a Price List `ServiceCode`; Azure requires the exact retail 
 All pages are fetched. The default destination is `<home>/agentic-cloud-architect/catalogs/<provider>-services.jsonl` or `<provider>-prices.jsonl`. Use `--output /path/to/file.jsonl` on Linux/macOS or `--output "C:\path\to\file.jsonl"` on Windows to override it. The first JSON Lines record contains the provider, query and UTC retrieval time; subsequent records contain the unmodified provider price records, or normalized service identifiers. Files are replaced only after a successful complete fetch. Large services can produce very large price files. Re-running a command fetches current API data and replaces its destination; archives are the user's responsibility.
 
 AWS requires credentials with `pricing:DescribeServices` and `pricing:GetProducts` permissions, and uses the `us-east-1` pricing API endpoint. GCP requires the Cloud Billing API enabled and Application Default Credentials (for example `gcloud auth application-default login` with an appropriate quota project); access and quotas depend on your project. Azure's public Retail Prices API requires no credentials. Check the provider's [AWS Price List](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_pricing_GetProducts.html), [Azure Retail Prices](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices), and [GCP SKU API](https://cloud.google.com/billing/docs/reference/rest/v1/services.skus/list) documentation for access and pricing semantics. The API responses are list prices, not account-specific billing or total estimates; check units, tiers, effective dates, currency, discounts, taxes and applicability. GCP documents that latest SKU prices can be up to 12 hours old.
+
+## Troubleshooting
+
+### VS Code webview won't start
+
+**Problem:** The "Cloud Architect: Open with VS Code Models" command is missing or fails.
+
+**Solutions:**
+1. **Check extension installation:**
+   - Open Extensions view (`Ctrl+Shift+X` / `Cmd+Shift+X`)
+   - Search for "Agentic Cloud Architect"
+   - Ensure it's installed and enabled
+   - For remote workspaces, verify it's enabled on the workspace host
+
+2. **Build and install the extension:**
+   ```sh
+   npm ci --prefix vscode-extension
+   npm run package --prefix vscode-extension
+   ```
+   Then open Extensions → **... → Install from VSIX...** → `vscode-extension/agentic-cloud-architect-0.1.0.vsix`
+
+3. **Reload VS Code:**
+   - Run **Developer: Reload Window** or restart VS Code
+
+4. **Check Python configuration:**
+   - On Windows or if `python3` wasn't used for installation, set **Cloud Architect: Python** in VS Code settings to the full Python path
+   - Run `python3 architect.py install` to verify dependencies are installed
+
+### VS Code model returned an empty response
+
+**Problem:** Error message: `ValueError: VS Code model returned an empty response. Try again.`
+
+**What's happening:** A selected language model timed out, crashed, or became overloaded. The system automatically retries 3 times before showing this error.
+
+**Solutions (in order of likelihood):**
+1. **Try again** - Most transient failures clear up on retry
+2. **Switch models** - Select different research/review models (they may be overloaded)
+3. **Restart VS Code** - Refresh model connections: close and reopen VS Code
+4. **Check internet** - Verify your connection is stable and model requests are allowed
+
+**For detailed help:** See [TROUBLESHOOTING_EMPTY_RESPONSE.md](./TROUBLESHOOTING_EMPTY_RESPONSE.md) for root cause analysis and advanced solutions.
+
+### Model selection fails
+
+**Problem:** VS Code doesn't provide two distinct models, or model access approval is needed.
+
+**Solutions:**
+1. **Check model availability:**
+   - Open VS Code and check that at least two models are available
+   - Different model IDs must be used for research and review
+   - Some models may not be available to extensions (different from chat picker)
+
+2. **Grant permissions:**
+   - When prompted, approve VS Code's access request for model usage
+   - Your model provider's consent and quota policies apply
+
+3. **Try endpoint mode:**
+   - Configure `LLM_MODEL`, `LLM_API_KEY`, `REVIEW_LLM_MODEL`, `REVIEW_LLM_API_KEY`
+   - Use external API endpoints instead of VS Code models
+   - See [Choose model endpoints](#choose-model-endpoints) section
+
+### MCP connection issues
+
+**Problem:** MCP server won't start or connection fails.
+
+**Check the connection:**
+1. **Verify dependencies are installed:**
+   ```sh
+   python3 architect.py install
+   ```
+
+2. **Check environment variables** (endpoint mode only):
+   ```sh
+   echo $LLM_MODEL $LLM_API_KEY $REVIEW_LLM_MODEL $REVIEW_LLM_API_KEY
+   ```
+   All four must be set for endpoint mode.
+
+3. **Test MCP server:**
+   - Ask your host: **"Use the cloud-architect MCP tool `architect_status` to check the connection."**
+   - Inspect the tool call response; a conversational answer doesn't confirm the connection
+
+4. **Host-specific issues:**
+   - **VS Code/Copilot:** Requires recent VS Code version with model sampling support
+   - **Claude Code:** Use `/mcp` to check registered servers
+   - **Claude Desktop:** Check `Settings → Developer` and restart after config changes
+
+**For detailed help:** See [SETUP_GUIDE.md](./SETUP_GUIDE.md#troubleshooting) troubleshooting section.
+
+### Python installation or dependencies
+
+**Problem:** "Module not found" error or missing packages.
+
+**Solutions:**
+1. **Reinstall dependencies:**
+   ```sh
+   python3 architect.py uninstall
+   python3 architect.py install
+   ```
+
+2. **Verify Python version:**
+   ```sh
+   python3 --version  # Should be 3.11 or later
+   ```
+
+3. **Check dependencies installed:**
+   ```sh
+   python3 architect.py --help
+   ```
+   If this works, dependencies are correct.
+
+4. **Windows-specific:**
+   - Use `py` instead of `python3`: `py architect.py install`
+   - Ensure Python is on PATH: `py --version`
+
+### Graphviz not found
+
+**Problem:** Error "dot: command not found" or diagram generation fails.
+
+**Solutions:**
+1. **Install Graphviz** (see [Prerequisites](#prerequisites) section for your OS)
+
+2. **Verify installation:**
+   ```sh
+   dot -V
+   ```
+
+3. **On Windows:**
+   - Ensure Graphviz `bin` directory is on PATH
+   - Reopen terminal after installation to pick up PATH changes
+
+### Pricing API errors
+
+**Problem:** AWS, Azure, or GCP pricing lookup fails.
+
+**AWS errors:**
+- **"Access Denied"**: Credentials lack `pricing:GetProducts` permission
+- **"Service not found"**: Check the service code is correct (use `architect.py fetch-services --provider aws`)
+
+**GCP errors:**
+- **"Cloud Billing API not enabled"**: Enable in [Google Cloud Console](https://console.cloud.google.com/apis/api/cloudbilling.googleapis.com)
+- **"Quota exceeded"**: Check your project's quota in Cloud Billing API
+- **"Application Default Credentials not found"**: Run `gcloud auth application-default login`
+
+**Azure:**
+- Azure Retail Prices API is public; no credentials needed
+- If lookup fails, check your internet connection
+
+### Workflow gets stuck waiting for input
+
+**Problem:** The workflow seems to hang asking for clarification or provider confirmation.
+
+**Solutions:**
+1. **Check for modal dialogs:**
+   - In VS Code webview: Look for question prompts in the interface
+   - In chat (MCP mode): The host waits for your approval/response
+
+2. **For VS Code webview:**
+   - Provide the requested information and click "Continue"
+   - If the button is unresponsive, restart the workflow
+
+3. **For MCP chat mode:**
+   - Respond to the approval request
+   - Don't approve automatically; review options carefully
+
+### Generated Terraform fails to validate
+
+**Problem:** `terraform validate` or `terraform init` fails on generated files.
+
+**Solutions:**
+1. **Review the generated files** - The HCL is a draft and may need adjustment:
+   - Check provider configuration
+   - Verify resource names and attributes
+   - Review IAM policies and network settings
+
+2. **Run proper validation:**
+   ```sh
+   cd terraform/
+   terraform init -backend=false
+   terraform fmt -check
+   terraform validate
+   ```
+
+3. **Use a security scanner:**
+   ```sh
+   checkov -d terraform/
+   ```
+
+4. **Never auto-apply** - Always review generated infrastructure before `terraform apply`
+
+### Still having issues?
+
+**Where to get help:**
+1. **Quick start:** [QUICKSTART.md](./QUICKSTART.md)
+2. **Setup details:** [SETUP_GUIDE.md](./SETUP_GUIDE.md#troubleshooting)
+3. **Empty response error:** [TROUBLESHOOTING_EMPTY_RESPONSE.md](./TROUBLESHOOTING_EMPTY_RESPONSE.md)
+4. **GitHub Issues:** [Submit an issue](https://github.com/eyalestrin/agentic-cloud-architect/issues) with:
+   - Error message
+   - Which interface you used (webview, MCP, endpoint)
+   - Steps to reproduce
+   - Your Python and OS version
 
 ## Terraform review
 

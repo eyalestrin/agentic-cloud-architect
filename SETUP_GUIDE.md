@@ -288,6 +288,14 @@ python3 architect.py install
 
 **Solution:** Approve model access when prompted and confirm two distinct models are available to extensions. Reopen the webview after changing access.
 
+### Issue: "VS Code model returned an empty response" error
+
+**Solution:** See [TROUBLESHOOTING_EMPTY_RESPONSE.md](./TROUBLESHOOTING_EMPTY_RESPONSE.md). The system automatically retries 3 times before showing this error. If it persists, try:
+1. Switching to different models (some may be overloaded)
+2. Restarting VS Code
+3. Checking your internet connection
+4. Using endpoint mode with an external API instead of VS Code models
+
 ### Issue: MCP server appears connected but tools fail
 
 **Solution:**

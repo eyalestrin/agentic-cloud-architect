@@ -88,7 +88,13 @@ class HostBackend:
             raise ToolError("The IDE model response was truncated; try a model with a larger output limit.")
         content = response.content.text.strip()
         if not content:
-            raise ToolError("The IDE model returned an empty response. Try again.")
+            raise ToolError(
+                "The IDE model returned an empty response. This may indicate:\n"
+                "• The model crashed or timed out\n"
+                "• The request was cancelled\n"
+                "• The model is overloaded\n"
+                "Try again or select a different model and start a new session."
+            )
         if secondary:
             if model.casefold() == self.models.research_model.casefold():
                 raise ToolError("The IDE selected the research model for review. Select a different review model and start a new session.")

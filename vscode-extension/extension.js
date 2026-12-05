@@ -51,6 +51,9 @@ async function createBridge(models, token) {
           content += fragment;
           if (content.length > 4 * 1024 * 1024) throw new Error("Model response is too large.");
         }
+        if (!content || !content.trim()) {
+          throw new Error("Model returned empty response. This may indicate the model crashed, timed out, or the request was cancelled. Try again.");
+        }
         jsonResponse(res, 200, { content });
       } finally {
         cancel.dispose();
