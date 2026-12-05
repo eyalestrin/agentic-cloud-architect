@@ -10,11 +10,6 @@
 <main class="max-w-6xl mx-auto p-6 space-y-6">
   <header><h1 class="text-3xl font-bold">Agentic Cloud Architect</h1>
     <p class="text-slate-400 mt-2">Start with the business problem. Compare clouds before selecting a provider.</p></header>
-  <div id="browser-mode" role="note" class="bg-slate-900 rounded-xl p-4 text-sm">
-    <strong>Standalone browser:</strong> This page requires two configured model endpoints. It cannot access VS Code models.
-    To use VS Code models instead, install the Cloud Architect extension and run
-    <strong>Cloud Architect: Open with VS Code Models</strong> in VS Code; do not open localhost:8000.
-  </div>
   <form id="intake" class="bg-slate-900 rounded-xl p-6 space-y-4">
     <label class="block">Business problem and workload
       <textarea name="business_problem" required minlength="20" rows="5" class="block w-full mt-2 rounded bg-slate-800 p-3" placeholder="Describe the business case in free text"></textarea>
@@ -34,8 +29,8 @@
       <label class="block">Research model <select id="research-model" name="research_model" class="block w-full mt-2 rounded bg-slate-800 p-2"></select></label>
       <label class="block">Review model <select id="review-model" name="review_model" class="block w-full mt-2 rounded bg-slate-800 p-2"></select></label>
     </div>
-    <p id="data-disclosure" class="text-sm text-amber-300">Your requirements and architecture will be sent to both configured LLM endpoints. Do not enter secrets or sensitive data.</p>
-    <button class="bg-cyan-600 hover:bg-cyan-500 rounded px-4 py-2 font-semibold">Start assessment</button>
+    <p id="data-disclosure" class="text-sm text-amber-300">Your requirements and architecture will be sent to the selected VS Code model providers. Usage may incur charges. Do not enter secrets or sensitive data.</p>
+    <button id="start-assessment" disabled class="bg-cyan-600 hover:bg-cyan-500 rounded px-4 py-2 font-semibold">Start assessment</button>
   </form>
   <section id="progress" class="hidden bg-slate-900 rounded-xl p-6"><h2 class="font-bold text-xl">Progress</h2><ol id="steps" class="mt-2 text-slate-300"></ol></section>
   <section id="gate" class="hidden bg-slate-900 rounded-xl p-6 space-y-3"></section>

@@ -84,11 +84,21 @@ def test_workflow_pauses_and_persists_requirements(tmp_path, monkeypatch):
 def test_web_sse_pause_resume_and_provider_gate(tmp_path, monkeypatch):
     from src.web import server
 
+    class FakeBackend:
+        def __init__(self, research, review):
+            self.research, self.review = research, review
+
+        def model_name(self, secondary=False):
+            return self.review if secondary else self.research
+
     mock_integrations(monkeypatch)
+    monkeypatch.setattr(server, "bridge_config", lambda: ("bridge", "token"))
+    monkeypatch.setattr(server, "VSCodeBackend", FakeBackend)
     monkeypatch.setattr(server, "graph", agent.build_graph())
-    client = TestClient(server.app)
+    client = TestClient(server.app, headers={"Authorization": "Bearer token"})
     response = client.post("/api/sessions", json={"business_problem": "A resilient retail application",
-                                                  "output_directory": str(tmp_path)})
+                                                  "output_directory": str(tmp_path),
+                                                  "research_model": "research", "review_model": "review"})
     assert response.status_code == 200
     thread_id = response.json()["thread_id"]
     stream_url = f"/api/sessions/{thread_id}/stream"
@@ -105,27 +115,21 @@ def test_web_sse_pause_resume_and_provider_gate(tmp_path, monkeypatch):
     assert '"research_model": "research"' in response.text
 
 
-@pytest.mark.parametrize("configured_research,missing_variable", [
-    (False, "LLM_MODEL"), (True, "REVIEW_LLM_MODEL"),
-])
-def test_browser_model_configuration_error_explains_vscode_option(monkeypatch, configured_research, missing_variable):
+def test_web_api_rejects_endpoint_mode_without_vscode_bridge(tmp_path, monkeypatch):
     from src.web import server
 
-    for name in ("ARCHITECT_VSCODE_BRIDGE_URL", "ARCHITECT_VSCODE_TOKEN", "LLM_MODEL", "LLM_API_KEY",
-                 "REVIEW_LLM_MODEL", "REVIEW_LLM_API_KEY"):
-        monkeypatch.delenv(name, raising=False)
-    if configured_research:
-        monkeypatch.setenv("LLM_MODEL", "research")
-        monkeypatch.setenv("LLM_API_KEY", "not-a-real-key")
+    monkeypatch.delenv("ARCHITECT_VSCODE_BRIDGE_URL", raising=False)
+    monkeypatch.delenv("ARCHITECT_VSCODE_TOKEN", raising=False)
+    monkeypatch.setenv("LLM_MODEL", "research")
+    monkeypatch.setenv("LLM_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("REVIEW_LLM_MODEL", "review")
+    monkeypatch.setenv("REVIEW_LLM_API_KEY", "not-a-real-key")
     response = TestClient(server.app).post("/api/sessions", json={
-        "business_problem": "A resilient retail application",
+        "business_problem": "A resilient retail application", "output_directory": str(tmp_path),
     })
-    assert response.status_code == 400
-    detail = response.json()["detail"]
-    assert missing_variable in detail
-    assert "restart" in detail
-    assert "Cloud Architect: Open with VS Code Models" in detail
-    assert "not-a-real-key" not in detail
+    assert response.status_code == 503
+    assert "VS Code" in response.json()["detail"]
+    assert not list(tmp_path.iterdir())
 
 
 def test_web_vscode_models_follow_session_through_gates(tmp_path, monkeypatch):
@@ -154,7 +158,7 @@ def test_web_vscode_models_follow_session_through_gates(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "graph", agent.build_graph())
     monkeypatch.setattr(server, "generate_terraform",
                         lambda state: {"status": llm._backend.get().model_name(), "files": {}})
-    client = TestClient(server.app)
+    client = TestClient(server.app, headers={"Authorization": "Bearer token"})
     response = client.post("/api/sessions", json={"business_problem": "A resilient retail application",
         "output_directory": str(tmp_path), "research_model": "vendor/research", "review_model": "vendor/review"})
     assert response.status_code == 200
@@ -211,9 +215,24 @@ def test_vscode_web_server_requires_bridge_token(monkeypatch):
     from src.web import server
 
     monkeypatch.setenv("ARCHITECT_VSCODE_TOKEN", "test-token")
+    monkeypatch.setenv("ARCHITECT_VSCODE_BRIDGE_URL", "http://127.0.0.1:1234")
+    monkeypatch.setattr(server, "bridge_request", lambda path: [])
     client = TestClient(server.app)
-    assert client.get("/").status_code == 403
-    assert client.get("/", headers={"Authorization": "Bearer test-token"}).status_code == 200
+    assert client.get("/api/models").status_code == 403
+    assert client.get("/api/models", headers={"Authorization": "Bearer test-token"}).status_code == 200
+    assert client.get("/api/models", headers={"Authorization": "Bearer test-token",
+                                              "Origin": "http://example.test"}).status_code == 403
+    assert client.get("/", headers={"Authorization": "Bearer test-token"}).status_code == 404
+
+
+def test_vscode_web_server_reports_invalid_bridge_configuration(monkeypatch):
+    from src.web import server
+
+    monkeypatch.setenv("ARCHITECT_VSCODE_TOKEN", "test-token")
+    monkeypatch.delenv("ARCHITECT_VSCODE_BRIDGE_URL", raising=False)
+    response = TestClient(server.app).get("/api/models")
+    assert response.status_code == 503
+    assert "configuration is invalid" in response.json()["detail"]
 
 
 def test_default_output_and_utf8_requirements(tmp_path, monkeypatch):

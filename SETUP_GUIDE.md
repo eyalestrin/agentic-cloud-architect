@@ -4,17 +4,16 @@ This guide explains how to set up and run the Agentic Cloud Architect for differ
 
 ## Table of Contents
 
-1. [Web Interface Setup (Recommended)](#web-interface-setup-recommended)
-2. [CLI Setup](#cli-setup)
-3. [VS Code MCP Integration](#vs-code-mcp-integration)
-4. [Model Configuration](#model-configuration)
-5. [Troubleshooting](#troubleshooting)
+1. [VS Code Webview Setup (Recommended)](#vs-code-webview-setup-recommended)
+2. [VS Code MCP Integration](#vs-code-mcp-integration)
+3. [Model Configuration](#model-configuration)
+4. [Troubleshooting](#troubleshooting)
 
 ---
 
-## Web Interface Setup (Recommended)
+## VS Code Webview Setup (Recommended)
 
-The web interface is the **easiest way** to get started. No MCP configuration needed.
+The graphical interface runs inside VS Code. No MCP configuration or separate model endpoints are needed.
 
 ### 1. Install Dependencies
 
@@ -55,70 +54,26 @@ Verify installation:
 dot -V
 ```
 
-### 3. Configure Your Models
+### 3. Open the VS Code Webview
 
-You need **two different models**: one for research and analysis, one for independent review.
+Install the extension as described in [VS Code webview setup](./README.md#vs-code-webview-setup), run **Cloud Architect: Open with VS Code Models** from the Command Palette, and select two available models.
 
-Choose from:
-- **Gemini API** (free tier available)
-- **Local Ollama** (no cloud connectivity needed)
-- **OpenAI-compatible endpoints**
+### 4. Use the VS Code Webview
 
-See [Model Configuration](#model-configuration) section below.
-
-### 4. Run the Web Server
-
-```bash
-# Linux/macOS
-python3 architect.py web
-
-# Windows Command Prompt
-py architect.py web
-```
-
-The server starts on `http://127.0.0.1:8000`
-
-The launcher is local-only and does not accept `--host` or `--port`. For VS Code models instead of endpoint credentials, see [VS Code webview setup](./README.md#vs-code-webview-setup).
-
-### 5. Use the Web Interface
-
-Open your browser to `http://127.0.0.1:8000` and:
+In the VS Code webview:
 
 1. Enter your **business problem** (20+ characters)
 2. Optionally specify:
    - Target regions / data residency
    - Compliance frameworks (GDPR, HIPAA, etc.)
    - Availability/RTO/RPO requirements
-3. Click "Start Architecture Review"
+3. Click "Start assessment"
 4. Answer any clarification questions
 5. Review and select your preferred cloud provider
 6. Review the generated architecture design
 7. Optionally request Terraform generation
 
 All artifacts are saved to your chosen output directory.
-
----
-
-## CLI Setup
-
-For terminal-based workflows:
-
-```bash
-# Linux/macOS
-python3 architect.py run
-
-# Windows Command Prompt
-py architect.py run
-```
-
-The CLI will:
-1. Ask for your business case
-2. Ask for the output directory
-3. Ask clarification questions
-4. Present provider comparison
-5. Ask you to select a provider
-6. Show the final design
-7. Optionally generate Terraform
 
 ---
 
@@ -196,6 +151,8 @@ For users with GitHub Copilot in VS Code who want to use the agent through chat.
 
 ## Model Configuration
 
+This section applies to MCP endpoint mode, not the VS Code webview.
+
 ### Option 1: Gemini API (Free Tier Available)
 
 1. **Get API Key:**
@@ -225,13 +182,7 @@ For users with GitHub Copilot in VS Code who want to use the agent through chat.
    set "REVIEW_LLM_API_KEY=your-api-key-here"
    ```
 
-3. **Run from same terminal:**
-
-   ```bash
-   python3 architect.py web
-   # or
-   python3 architect.py run
-   ```
+3. Configure the MCP server to receive these variables, then use endpoint mode as described in [Connect each host](./README.md#connect-each-host).
 
 ### Option 2: Local Ollama (No API Key Needed)
 
@@ -279,13 +230,7 @@ For users with GitHub Copilot in VS Code who want to use the agent through chat.
    set "REVIEW_LLM_API_KEY=ollama"
    ```
 
-5. **Run the agent:**
-
-   ```bash
-   python3 architect.py web
-   # or
-   python3 architect.py run
-   ```
+5. Configure the MCP server to receive these variables, then use endpoint mode as described in [Connect each host](./README.md#connect-each-host).
 
 ### Option 3: Mixed Setup (e.g., Gemini + Ollama)
 
@@ -317,11 +262,11 @@ python3 architect.py install
 
 **Solution:** See "Install Graphviz" section above for your OS.
 
-### Issue: Web server won't start / "Address already in use"
+### Issue: VS Code webview won't start
 
-**Solution:** Stop the process using port 8000, or use the VS Code webview, which selects an available local port.
+**Solution:** Check that the extension is installed on the workspace host and at least two models are available to extensions. See [VS Code webview setup](./README.md#vs-code-webview-setup).
 
-### Issue: Model configuration errors / "RuntimeError: No model configured"
+### Issue: MCP endpoint model configuration errors
 
 **Solution:**
 1. Check environment variables are set:
@@ -333,18 +278,11 @@ python3 architect.py install
 
 3. For Ollama: Ensure `ollama serve` is running in another terminal
 
-4. Run from the same terminal where you set variables (they don't persist across terminal sessions)
+4. Ensure the MCP server process receives the variables (terminal variables don't persist across sessions)
 
-### Issue: "Local same-origin access only" error in web interface
+### Issue: VS Code model selection fails
 
-**Solution:** Only access the standalone web interface on `localhost` or `127.0.0.1`; remote access is not supported.
-
-### Issue: Web interface loads but can't create sessions
-
-**Solution:**
-1. Check environment variables are set correctly
-2. Try a simple request: `curl http://127.0.0.1:8000/`
-3. Check browser console (F12) for detailed error messages
+**Solution:** Approve model access when prompted and confirm two distinct models are available to extensions. Reopen the webview after changing access.
 
 ### Issue: MCP server appears connected but tools fail
 
@@ -357,8 +295,7 @@ python3 architect.py install
 
 ## Next Steps
 
-- **Web users:** Start with QUICKSTART.md for a detailed walkthrough
-- **CLI users:** Try `python3 architect.py run` and follow the prompts
+- **VS Code webview users:** Start with QUICKSTART.md for a detailed walkthrough
 - **MCP users:** See main README section on "IDE host-model quickstart"
 - **Terraform:** Always review generated Terraform before applying. Never auto-apply.
 

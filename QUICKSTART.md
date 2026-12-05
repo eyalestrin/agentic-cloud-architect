@@ -1,14 +1,14 @@
 # Quick Start Guide
 
-## Using the Web Interface (Recommended for most users)
+## Using the VS Code Webview
 
-The web interface is the easiest way to use the Agentic Cloud Architect. No MCP server setup required.
+The graphical interface runs inside VS Code. No MCP server or separate model endpoints are required.
 
 ### Prerequisites
 
 1. Python 3.11 or later
 2. Graphviz (for architecture diagrams)
-3. Two model endpoints configured. To use VS Code models instead, follow [VS Code webview setup](./README.md#vs-code-webview-setup).
+3. VS Code with at least two models available to extensions.
 
 ### Installation
 
@@ -22,23 +22,16 @@ py architect.py install
 
 This installs dependencies to `.architect-deps/` within the project directory.
 
-### Running the Web Interface
+### Opening the VS Code Webview
 
-```bash
-# Linux/macOS
-python3 architect.py web
+1. Open this project folder in VS Code.
+2. If the extension is not installed, select **Extensions → ... → Install from VSIX...** and choose `vscode-extension/agentic-cloud-architect-0.1.0.vsix`. If that file does not exist, build it using [VS Code webview setup](./README.md#vs-code-webview-setup).
+3. Open the Command Palette (`Ctrl+Shift+P` on Windows/Linux, `Cmd+Shift+P` on macOS) and run **Cloud Architect: Open with VS Code Models**.
+4. Approve access if prompted, then select two different available models in the webview.
 
-# Windows Command Prompt
-py architect.py web
-```
+See [VS Code webview setup](./README.md#vs-code-webview-setup) for remote workspaces and Python settings.
 
-The web server will start on `http://127.0.0.1:8000`. Open this URL in your browser.
-
-If you see `Set LLM_MODEL and LLM_API_KEY before starting`, configure both endpoints in the server's terminal and restart the server. To use VS Code models instead, do not open this URL; follow the [VS Code webview setup](./README.md#vs-code-webview-setup) and run **Cloud Architect: Open with VS Code Models**.
-
-The launcher accepts neither `--host` nor `--port`; this interface is local-only.
-
-### Using the Web Interface
+### Using the VS Code Webview
 
 1. **Enter your business case** - Describe the workload and requirements
 2. **Specify constraints** (optional):
@@ -61,27 +54,6 @@ All artifacts are saved to your chosen output directory:
 - `terraform.zip` - Terraform HCL drafts (if generated)
 - `requirements.json` - Captured requirements
 - `result.json` - Provider comparison, design, pricing evidence, and review
-
----
-
-## Using the CLI
-
-For an interactive terminal workflow:
-
-```bash
-# Linux/macOS
-python3 architect.py run
-
-# Windows Command Prompt
-py architect.py run
-```
-
-The CLI will prompt you for:
-1. Business case description
-2. Output directory
-3. Any clarification questions
-4. Provider selection
-5. Terraform generation confirmation
 
 ---
 
@@ -128,10 +100,9 @@ python3 architect.py uninstall
 python3 architect.py install
 ```
 
-### Web server won't start
+### VS Code webview won't start
 
-- Ensure port 8000 is not in use: `lsof -i :8000` (macOS/Linux)
-- Stop the process using port 8000, or use the VS Code webview, which selects an available local port.
+- Check that the extension is installed on the workspace host and at least two models are available to extensions. See [VS Code webview setup](./README.md#vs-code-webview-setup).
 
 ### Graphviz not found
 
@@ -145,7 +116,7 @@ Verify installation: `dot -V`
 
 ### Model configuration errors
 
-Ensure your model endpoints are configured. See the main README for details on:
+For MCP endpoint mode, ensure your model endpoints are configured. See the main README for details on:
 - Gemini API
 - OpenAI
 - Local Ollama
@@ -154,20 +125,19 @@ Ensure your model endpoints are configured. See the main README for details on:
 
 ## Architecture
 
-The project has three interfaces:
+The project has two interfaces:
 
 | Interface | Use Case | Command |
 |-----------|----------|---------|
-| **Web UI** | Interactive browser-based workflow | `architect.py web` |
-| **CLI** | Terminal-based interactive workflow | `architect.py run` |
+| **VS Code webview** | Graphical workflow with VS Code models | Command Palette: `Cloud Architect: Open with VS Code Models` |
 | **MCP Server** | VS Code/Copilot integration | `architect.py mcp` |
 
-All three use the same underlying engine and produce identical results. Choose the one that fits your workflow best.
+Both use the same underlying engine; results can differ with the chosen models.
 
 ---
 
 ## Next Steps
 
 - Read the main [README.md](./README.md) for detailed documentation
-- Configure your preferred models (Gemini, OpenAI, Ollama)
+- For MCP endpoint mode, configure your preferred model endpoints.
 - For VS Code users, see "IDE host-model quickstart" in the README

@@ -1,14 +1,11 @@
 import json
-import os
 import secrets
 import threading
-from contextlib import nullcontext
 from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse
 from langgraph.types import Command
 from sse_starlette.sse import EventSourceResponse
 
@@ -19,9 +16,7 @@ from ..state import ArchitectureRequest, Evaluation
 from .schemas import ClarificationResponse, ProviderResponse, WebArchitectureRequest
 from .vscode_backend import VSCodeBackend, bridge_config, bridge_request
 
-ROOT = Path(__file__).resolve().parents[2]
 app = FastAPI(title="Agentic Cloud Architect")
-app.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
 graph = build_graph()
 sessions: dict[str, dict] = {}
 
@@ -30,11 +25,17 @@ sessions: dict[str, dict] = {}
 async def local_only(request: Request, call_next):
     host = request.headers.get("host", "").split(":")[0]
     origin = request.headers.get("origin")
-    token = os.environ.get("ARCHITECT_VSCODE_TOKEN")
-    if (token and not secrets.compare_digest(request.headers.get("authorization", ""), f"Bearer {token}")) or host not in {"localhost", "127.0.0.1", "testserver"} or (origin and origin not in {
+    try:
+        config = bridge_config()
+    except (RuntimeError, ValueError):
+        return JSONResponse({"detail": "VS Code model bridge configuration is invalid. Reopen Cloud Architect inside VS Code."}, status_code=503)
+    if not config:
+        return JSONResponse({"detail": "VS Code model bridge unavailable. Open Cloud Architect inside VS Code."}, status_code=503)
+    authorization = request.headers.get("authorization", "").encode("utf-8")
+    expected = f"Bearer {config[1]}".encode("utf-8")
+    if not secrets.compare_digest(authorization, expected) or host not in {"localhost", "127.0.0.1", "testserver"} or (origin and origin not in {
         f"http://{request.headers.get('host')}", f"https://{request.headers.get('host')}"
     }):
-        from fastapi.responses import JSONResponse
         return JSONResponse({"detail": "Local same-origin access only"}, status_code=403)
     return await call_next(request)
 
@@ -47,29 +48,10 @@ def get_session(thread_id: str) -> dict:
     return sessions[thread_id]
 
 
-@app.get("/")
-def index():
-    return FileResponse(ROOT / "web" / "index.html")
-
-
 @app.post("/api/sessions")
 def create_session(request: WebArchitectureRequest):
     try:
-        backend = None
-        if bridge_config():
-            backend = VSCodeBackend(request.research_model, request.review_model)
-        else:
-            try:
-                llm.configuration()
-                llm.configuration(True)
-            except RuntimeError as exc:
-                raise HTTPException(
-                    400,
-                    f"{exc} This browser uses model endpoints, not VS Code models. "
-                    "Configure both endpoints in the server's environment and restart it, "
-                    "or install the VS Code extension and run "
-                    "'Cloud Architect: Open with VS Code Models' inside VS Code.",
-                ) from exc
+        backend = VSCodeBackend(request.research_model, request.review_model)
         thread_id, state = new_session(ArchitectureRequest.model_validate(
             request.model_dump(exclude={"research_model", "review_model"})))
     except (ValueError, OSError, RuntimeError, httpx.HTTPError) as exc:
@@ -81,8 +63,6 @@ def create_session(request: WebArchitectureRequest):
 
 @app.get("/api/models")
 def models():
-    if not bridge_config():
-        return {"source": "endpoints", "models": []}
     try:
         return {"source": "vscode", "models": bridge_request("/models")}
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
@@ -107,7 +87,7 @@ def stream(thread_id: str):
             updates = iter(graph.stream(command, config, stream_mode="updates"))
             while True:
                 try:
-                    with llm.use_backend(session["backend"]) if session["backend"] else nullcontext():
+                    with llm.use_backend(session["backend"]):
                         update = next(updates)
                 except StopIteration:
                     break
@@ -128,8 +108,8 @@ def stream(thread_id: str):
                     "totals": Evaluation.model_validate(state["evaluation"]).totals(),
                     "evaluation": state["evaluation"], "design": state["design"],
                     "costs": state["costs"], "review": state["review"],
-                    "research_model": session["backend"].model_name() if session["backend"] else llm.configuration()[1],
-                    "review_model": session["backend"].model_name(True) if session["backend"] else llm.configuration(True)[1],
+                    "research_model": session["backend"].model_name(),
+                    "review_model": session["backend"].model_name(True),
                     "diagram_url": f"/api/artifacts/{thread_id}/architecture.png",
                 })}
         except Exception as exc:
@@ -177,7 +157,7 @@ def terraform(thread_id: str):
         raise HTTPException(409, "Session is busy")
     try:
         snapshot = graph.get_state({"configurable": {"thread_id": thread_id}})
-        with llm.use_backend(session["backend"]) if session["backend"] else nullcontext():
+        with llm.use_backend(session["backend"]):
             result = generate_terraform(snapshot.values)
         return {**result, "terraform_zip_url": f"/api/artifacts/{thread_id}/terraform.zip"}
     except Exception as exc:

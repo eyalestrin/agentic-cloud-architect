@@ -151,16 +151,21 @@ test("webview transport reconstructs split SSE lines and closes streams", () => 
   assert.equal(sent.at(-1).kind, "cancel");
 });
 
-test("browser guidance is shown only for endpoint mode", async () => {
+test("assessment requires a VS Code webview with two available models", async () => {
   const script = fs.readFileSync(path.join(__dirname, "..", "web", "app.js"), "utf8");
-  for (const [source, isWebview] of [["endpoints", false], ["vscode", true]]) {
+  for (const [source, isWebview, models, canStart] of [
+    ["vscode", true, [{ key: "v/one", name: "One" }, { key: "v/two", name: "Two" }], true],
+    ["vscode", true, [], false],
+    ["endpoints", true, [], false],
+    ["vscode", false, [], false]
+  ]) {
     const elements = new Map();
     const element = () => {
       const classes = new Set();
       return {
         classList: { add: name => classes.add(name), remove: name => classes.delete(name),
                      contains: name => classes.has(name) },
-        addEventListener() {}, append() {}, textContent: ""
+        addEventListener() {}, append() {}, textContent: "", disabled: true
       };
     };
     const document = {
@@ -173,11 +178,12 @@ test("browser guidance is shown only for endpoint mode", async () => {
     const context = {
       document, window: { architectWebview: isWebview },
       fetch: async () => ({ ok: true, json: async () => ({
-        source, models: [{ key: "v/one", name: "One" }, { key: "v/two", name: "Two" }]
+        source, models
       }) })
     };
     vm.runInNewContext(script, context);
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(document.getElementById("browser-mode").classList.contains("hidden"), isWebview);
+    assert.equal(document.getElementById("start-assessment").disabled, !canStart);
+    if (!canStart) assert.notEqual(document.getElementById("error").textContent, "");
   }
 });

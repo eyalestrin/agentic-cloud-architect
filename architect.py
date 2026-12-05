@@ -82,7 +82,9 @@ def main() -> None:
     if sys.prefix != sys.base_prefix:
         raise RuntimeError("Virtual environments are not supported. Use a non-virtual-environment Python interpreter.")
     args = sys.argv[1:]
-    command = args[0] if args else "run"
+    if not args:
+        raise ValueError("A command is required. For the architecture workflow, open Cloud Architect in VS Code.")
+    command = args[0]
     if command == "install":
         if args[1:] not in ([], ["--test"]):
             raise ValueError("Usage: architect.py install [--test]")
@@ -98,11 +100,6 @@ def main() -> None:
                 raise ValueError("Usage: architect.py mcp")
             from src.mcp_server import main as run_mcp
             run_mcp()
-        elif command == "web":
-            if args[1:]:
-                raise ValueError("Usage: architect.py web")
-            import uvicorn
-            uvicorn.run("src.web.server:app", host="127.0.0.1", port=8000)
         elif command == "vscode-web":
             if args[1:]:
                 raise ValueError("Usage: architect.py vscode-web")

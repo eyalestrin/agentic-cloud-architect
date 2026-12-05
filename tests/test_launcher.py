@@ -82,3 +82,27 @@ def test_launcher_rejects_virtual_environment(command, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["architect.py", command])
     with pytest.raises(RuntimeError, match="Virtual environments are not supported"):
         architect.main()
+
+
+def test_removed_standalone_web_command_is_rejected():
+    result = subprocess.run(
+        [sys.executable, str(architect.ROOT / "architect.py"), "web"],
+        capture_output=True, text=True,
+    )
+    assert result.returncode != 0
+    assert "invalid choice: 'web'" in result.stderr
+
+
+@pytest.mark.parametrize("args", [[], ["run"]])
+def test_removed_interactive_cli_does_not_request_model_credentials(args):
+    result = subprocess.run(
+        [sys.executable, str(architect.ROOT / "architect.py"), *args],
+        capture_output=True, text=True,
+    )
+    assert result.returncode != 0
+    assert "LLM_MODEL" not in result.stderr
+    if args:
+        assert "invalid choice: 'run'" in result.stderr
+    else:
+        assert "A command is required" in result.stderr
+        assert "VS Code" in result.stderr

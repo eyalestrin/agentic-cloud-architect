@@ -2,41 +2,20 @@
 
 ## 🎯 Choose Your Interface
 
-This project has **three independent ways** to run. Pick the one that fits your needs:
+This project has **two independent interfaces**. Pick the one that fits your needs:
 
-### Option 1: 🌐 Web Interface (Easiest)
-**Perfect for:** Users who want a modern browser interface
-
-```bash
-python3 architect.py web
-# → Open http://127.0.0.1:8000
-```
+### Option 1: VS Code Webview
+**Perfect for:** Users who want a graphical interface with VS Code models
 
 ✓ No MCP configuration needed
-✓ Full-featured interface in your browser
+✓ Runs inside VS Code
 ✓ Real-time progress updates
-✓ Works on any device that can reach localhost:8000
 
 **[→ See QUICKSTART.md for detailed walkthrough](./QUICKSTART.md)**
 
 ---
 
-### Option 2: 💻 CLI (Terminal-based)
-**Perfect for:** Terminal power users, scripting, automation
-
-```bash
-python3 architect.py run
-```
-
-✓ Interactive prompts in terminal
-✓ Perfect for headless environments
-✓ Easy to script and automate
-
-**[→ See SETUP_GUIDE.md for instructions](./SETUP_GUIDE.md)**
-
----
-
-### Option 3: 🤖 MCP Server (VS Code Integration)
+### Option 2: 🤖 MCP Server (VS Code Integration)
 **Perfect for:** VS Code users with GitHub Copilot
 
 ```bash
@@ -79,48 +58,13 @@ sudo dnf install graphviz
 
 Verify: `dot -V`
 
-### 3. Configure Models (One-time)
-Choose one option:
+### 3. Configure Models
 
-**Option A: Free Gemini (Recommended)**
-```bash
-# Get API key from https://aistudio.google.com/apikey
-
-export LLM_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
-export LLM_MODEL="gemini-4-hydrogen"
-export LLM_API_KEY="your-api-key-here"
-export REVIEW_LLM_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
-export REVIEW_LLM_MODEL="gemini-3.8-flash"
-export REVIEW_LLM_API_KEY="your-api-key-here"
-```
-
-**Option B: Local Ollama (No cloud)**
-```bash
-# Install from https://ollama.com
-# Start with: ollama serve
-
-export LLM_BASE_URL="http://127.0.0.1:11434/v1"
-export LLM_MODEL="neural-chat"
-export LLM_API_KEY="ollama"
-export REVIEW_LLM_BASE_URL="http://127.0.0.1:11434/v1"
-export REVIEW_LLM_MODEL="openchat"
-export REVIEW_LLM_API_KEY="ollama"
-```
-
-**[→ Full setup options in SETUP_GUIDE.md](./SETUP_GUIDE.md#model-configuration)**
+For the VS Code webview, install the extension and select two available VS Code models as described in [VS Code webview setup](./README.md#vs-code-webview-setup). For MCP endpoint mode, configure [model endpoints](./SETUP_GUIDE.md#model-configuration).
 
 ### 4. Run (Pick One)
 
-**Web Interface:**
-```bash
-python3 architect.py web
-# Open http://127.0.0.1:8000
-```
-
-**CLI:**
-```bash
-python3 architect.py run
-```
+**VS Code webview:** Run **Cloud Architect: Open with VS Code Models** in the Command Palette.
 
 **MCP/VS Code:**
 See [README.md IDE section](./README.md#ide-host-model-quickstart)
@@ -164,11 +108,11 @@ The generated code is a draft, not production-ready infrastructure.
 
 ## ❓ Common Questions
 
-**Q: Do I need to run both web and MCP?**
+**Q: Do I need to use both the webview and MCP?**
 A: No. They're independent. Use one or the other.
 
-**Q: Can I use the web interface without configuring models?**
-A: The standalone browser needs endpoints configured. The [VS Code webview](./README.md#vs-code-webview-setup) can use models available to VS Code without separate endpoint credentials.
+**Q: Can I use the VS Code webview without configuring model endpoints?**
+A: The [VS Code webview](./README.md#vs-code-webview-setup) uses models available to VS Code without separate endpoint credentials.
 
 **Q: What if I don't have an API key?**
 A: Local Ollama is an option for model inference; the workflow still accesses cloud documentation and pricing services.
@@ -180,11 +124,11 @@ A: Wherever you specify during the workflow (defaults to ~/agentic-cloud-archite
 
 ## 🔗 Next Steps
 
-1. **Choose your interface** (web, CLI, or VS Code)
+1. **Choose your interface** (VS Code webview or MCP)
 2. **Follow its setup guide:**
-   - Web: [QUICKSTART.md](./QUICKSTART.md)
-   - CLI/MCP: [SETUP_GUIDE.md](./SETUP_GUIDE.md)
-   - VS Code: [README.md](./README.md#ide-host-model-quickstart)
+   - VS Code webview: [QUICKSTART.md](./QUICKSTART.md)
+   - Setup: [SETUP_GUIDE.md](./SETUP_GUIDE.md)
+   - MCP: [README.md](./README.md#ide-host-model-quickstart)
 3. **Configure your models**
 4. **Run and enjoy!**
 

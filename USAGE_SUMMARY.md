@@ -1,48 +1,19 @@
-# Usage Summary - Three Ways to Run
+# Usage Summary - Two Ways to Run
 
 ## ✅ What's Working Now
 
-The Agentic Cloud Architect is **fully functional** with three separate interfaces that share the same underlying engine:
+The Agentic Cloud Architect has two interfaces that share the same underlying engine:
 
-1. ✅ **Web Interface** - Browser-based (easiest)
-2. ✅ **CLI** - Terminal-based 
-3. ✅ **MCP Server** - VS Code + Copilot integration
-
-**You no longer need to run architect.py and web separately.** Each is launched independently as a complete, standalone service.
+1. ✅ **VS Code webview** - Graphical workflow with VS Code models
+2. ✅ **MCP Server** - VS Code + Copilot integration
 
 ---
 
 ## 🚀 Quick Start (Choose One)
 
-### For Web Browser Users
+### For VS Code Webview Users
 
-```bash
-# Step 1: One-time installation
-python3 architect.py install
-
-# Step 2: Configure your models (Gemini, Ollama, etc.)
-# See SETUP_GUIDE.md for detailed instructions
-
-# Step 3: Start the web server
-python3 architect.py web
-
-# Step 4: Open http://127.0.0.1:8000 in your browser
-```
-
-**No MCP configuration needed.** The web server works independently.
-
-### For Terminal Users
-
-```bash
-# Install (once)
-python3 architect.py install
-
-# Configure models
-# See SETUP_GUIDE.md
-
-# Run interactive CLI
-python3 architect.py run
-```
+Install the extension as described in [VS Code webview setup](./README.md#vs-code-webview-setup), then run **Cloud Architect: Open with VS Code Models** and select two models. No MCP configuration is needed.
 
 ### For VS Code Users
 
@@ -63,8 +34,8 @@ python3 architect.py install
 | Document | Purpose |
 |----------|---------|
 | **README.md** | Complete documentation with all options and details |
-| **QUICKSTART.md** | Fast introduction to web interface |
-| **SETUP_GUIDE.md** | Step-by-step setup for all three interfaces |
+| **QUICKSTART.md** | Fast introduction to the VS Code webview |
+| **SETUP_GUIDE.md** | Step-by-step setup for both interfaces |
 | **USAGE_SUMMARY.md** | This file - quick reference |
 
 ---
@@ -73,10 +44,7 @@ python3 architect.py install
 
 - **Python 3.11 or later** (`python3 --version`)
 - **Graphviz** for diagrams (`dot -V` to verify)
-- **Two different models** for research and review:
-  - Gemini API (free tier), or
-  - Local Ollama (no cloud), or
-  - OpenAI-compatible endpoints
+- **Two different models** for research and review: VS Code models for the webview, or compatible endpoints for MCP endpoint mode.
 
 ---
 
@@ -86,20 +54,18 @@ python3 architect.py install
 architect.py (single launcher)
     ├── install      → Sets up .architect-deps/
     ├── uninstall    → Removes dependencies
-    ├── web          → Starts FastAPI web server on http://127.0.0.1:8000
-    ├── run          → Runs CLI workflow
     └── mcp          → Starts MCP server over stdio (for VS Code)
 ```
 
-**Key point:** Each command is independent. The web server doesn't require MCP, and MCP doesn't require the web server.
+**Key point:** The VS Code webview does not require MCP, and MCP does not require the webview.
 
 ---
 
 ## 🎯 Workflow by Interface
 
-### Web Interface Workflow
+### VS Code Webview Workflow
 
-1. Enter business case in browser form
+1. Enter the business case in the VS Code webview
 2. Specify optional constraints
 3. Answer clarification questions
 4. Review and select provider
@@ -109,16 +75,12 @@ architect.py (single launcher)
 
 **Output saved to:** Your chosen directory (defaults to `~/agentic-cloud-architect/`)
 
-### CLI Workflow
-
-Same steps as web, but via terminal prompts.
-
 ### VS Code MCP Workflow
 
 1. Configure MCP server in VS Code (one-time)
 2. Use `architect_status` to verify connection
 3. Use in chat: "Use cloud-architect in host model mode..."
-4. Chat handles all interaction (no browser needed)
+4. Chat handles all interaction
 5. Copilot provides approval prompts
 
 ---
@@ -147,17 +109,14 @@ After running the agent, you'll find in your output directory:
 
 ## ❓ Common Questions
 
-**Q: Do I need to run both web and MCP server?**
+**Q: Do I need to use both the webview and MCP server?**
 A: No. Choose one interface. They're independent and use the same backend.
 
-**Q: Can I use the web interface without configuring MCP?**
-A: Yes! The web interface works standalone. Just configure your models and run `python3 architect.py web`.
+**Q: Can I use the VS Code webview without configuring MCP?**
+A: Yes. Use the [VS Code webview](./README.md#vs-code-webview-setup); it does not require MCP.
 
-**Q: Why does the web interface need model configuration but MCP/VS Code doesn't?**
-A: The standalone browser and CLI need endpoint configuration. The [VS Code webview](./README.md#vs-code-webview-setup) and MCP host mode can use models available through VS Code instead.
-
-**Q: Can I access the web interface from another machine?**
-A: No. The standalone server is designed for local single-user access only.
+**Q: Does the webview require endpoint credentials?**
+A: No. It uses models available to VS Code extensions. MCP endpoint mode needs endpoint configuration.
 
 **Q: Where are my architecture diagrams saved?**
 A: In the output directory you specify (defaults to ~/agentic-cloud-architect/session-{uuid}/)
@@ -185,7 +144,7 @@ python3 architect.py install
 |-------|----------|
 | "Module not found" | Run `python3 architect.py install` |
 | "dot: command not found" | Install Graphviz for your OS |
-| "Address already in use" | Stop the process using port 8000, or use the VS Code webview. |
+| Webview won't start | Check extension installation and model access in VS Code. |
 | "No model configured" | Set environment variables (see SETUP_GUIDE.md) |
 | "MCP server fails to load" | Check VS Code MCP configuration and trust prompt |
 
@@ -197,14 +156,13 @@ See **SETUP_GUIDE.md** for detailed troubleshooting.
 
 1. **Install:** `python3 architect.py install`
 2. **Choose interface:**
-   - Web: Read QUICKSTART.md
-   - CLI: Run `python3 architect.py run`
+   - Webview: Read QUICKSTART.md
    - VS Code: Read README.md "IDE host-model quickstart"
-3. **Configure models:** Follow SETUP_GUIDE.md
+3. **Choose models:** Use the webview's model selectors, or configure endpoints before starting MCP endpoint mode.
 4. **Run:** Use your chosen interface
 5. **Review outputs:** Check your output directory for artifacts
 6. **Optional Terraform:** Generate and review before applying
 
 ---
 
-**All three interfaces work now. No MCP server needed for web or CLI.** 🎉
+**No MCP server is needed for the VS Code webview.**

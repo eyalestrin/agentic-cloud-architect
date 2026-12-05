@@ -45,8 +45,9 @@ def test_renders_real_png(tmp_path):
     assert output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
-def test_api_rejects_path_traversal_and_cross_origin():
-    client = TestClient(app)
+def test_api_rejects_path_traversal_and_cross_origin(monkeypatch):
+    monkeypatch.setattr("src.web.server.bridge_config", lambda: ("bridge", "token"))
+    client = TestClient(app, headers={"Authorization": "Bearer token"})
     assert client.get("/api/artifacts/not-a-uuid/architecture.png").status_code == 400
     assert client.post("/api/sessions", json={}, headers={"Origin": "https://evil.example"}).status_code == 403
 

@@ -11,18 +11,11 @@ const element = (tag, text, className = "") => {
   const el = document.createElement(tag); el.textContent = text; el.className = className; return el;
 };
 
-if (window.architectWebview) $("browser-mode").classList.add("hidden");
-
 async function loadModels() {
   const response = await fetch("/api/models");
   if (!response.ok) throw new Error((await response.json()).detail || response.statusText);
   const data = await response.json();
-  if (data.source !== "vscode") {
-    $("browser-mode").classList.remove("hidden");
-    return;
-  }
-  $("browser-mode").classList.add("hidden");
-  $("data-disclosure").textContent = "Your requirements and architecture will be sent to the selected VS Code model providers. Usage may incur charges. Do not enter secrets or sensitive data.";
+  if (data.source !== "vscode") throw new Error("Open Cloud Architect inside VS Code.");
   if (data.models.length < 2) throw new Error("VS Code must make at least two models available. Check access and reopen the extension.");
   for (const id of ["research-model", "review-model"]) {
     const select = $(id);
@@ -34,8 +27,10 @@ async function loadModels() {
   }
   $("review-model").selectedIndex = 1;
   $("model-selection").classList.remove("hidden");
+  $("start-assessment").disabled = false;
 }
-loadModels().catch(showError);
+if (window.architectWebview) loadModels().catch(showError);
+else showError("Open Cloud Architect inside VS Code using 'Cloud Architect: Open with VS Code Models'.");
 
 $("import").addEventListener("change", async event => {
   try {
@@ -134,7 +129,6 @@ function renderProvider(data) {
 }
 
 async function artifactUrl(url) {
-  if (!window.architectWebview) return url;
   const response = await fetch(url);
   if (!response.ok) throw new Error((await response.json()).detail || response.statusText);
   return URL.createObjectURL(await response.blob());

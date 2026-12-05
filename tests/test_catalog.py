@@ -1,4 +1,5 @@
 import json
+import sys
 from types import SimpleNamespace
 
 import boto3
@@ -7,6 +8,19 @@ import pytest
 from google.cloud import billing_v1
 
 from src.tools import catalog
+
+
+def test_catalog_cli_still_exports_without_model_configuration(tmp_path, monkeypatch, capsys):
+    from src import cli
+
+    output = tmp_path / "services.jsonl"
+    monkeypatch.setattr(sys, "argv", ["cloud-architect", "fetch-services", "--provider", "azure",
+                                     "--output", str(output)])
+    monkeypatch.setattr(cli.catalog, "export", lambda kind, provider, path, **kwargs: 3)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    cli.main()
+    assert f"Saved 3 records to {output}" in capsys.readouterr().out
 
 
 def test_azure_pagination_and_deduplication(monkeypatch):
