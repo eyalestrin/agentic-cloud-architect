@@ -2,7 +2,12 @@
 
 A local, requirements-first assistant with a CLI and browser interface. It compares AWS, Azure and Google Cloud on six common pillars, asks for provider approval, designs the selected architecture, looks up list-price candidates, and asks a second model to challenge the result. Terraform generation is optional and requires a separate affirmative action.
 
-Start with [VS Code and Copilot](#ide-host-model-quickstart), or use the [CLI and web endpoint options](#choose-model-endpoints).
+**Quick Start:** See [QUICKSTART.md](./QUICKSTART.md) for the fastest way to get started with the web interface.
+
+Choose your approach:
+- **Web Interface** (easiest) - Run `python3 architect.py web` and open `http://127.0.0.1:8000` in your browser
+- **VS Code + Copilot** (most integrated) - Configure the MCP server and use in chat - see [IDE host-model quickstart](#ide-host-model-quickstart)
+- **CLI** (scripting) - Run `python3 architect.py run` for an interactive terminal workflow
 
 **Status and limitations:** This is a prototype, not an architecture audit, unbiasedness guarantee, cost quote, or production-ready infrastructure generator. Scores and generated recommendations are model judgments; independent model review does not prove correctness. Source indexes are not full offline copies of provider frameworks. Check the linked official documents, current service/region availability, security controls, compliance, prices and model output independently. Pricing APIs return candidate meters; an illustrative line estimate appears only when units match, and must be checked for SKU, tiers, usage and currency. No reliable total is asserted. AWS and Google pricing lookups may require cloud credentials; errors are shown in the results. Terraform is a draft and is **never applied or provider-initialized automatically**. HCL parsing and `terraform fmt -check` do not replace `terraform validate`, security scanning, or a manual review.
 
@@ -51,12 +56,53 @@ The installer uses pip's `--target` to place dependencies in `.architect-deps/` 
 
 For all remaining `python architect.py` examples, substitute **`python3`** on Linux/macOS or **`py`** in Windows Command Prompt, and run from the project root. The launcher loads the project-local dependencies; direct `python -m src.cli` does not use this installation.
 
+## Running the Agent
+
+After installation, choose one of three interfaces:
+
+### Web Interface (Recommended for most users)
+
+No model configuration or MCP setup required—just configure your preferred models and start.
+
+```sh
+# Linux/macOS
+python3 architect.py web
+
+# Windows Command Prompt
+py architect.py web
+```
+
+Open `http://127.0.0.1:8000` in your browser. See [QUICKSTART.md](./QUICKSTART.md) for a detailed walkthrough.
+
+**Optional flags:**
+- `--port 9000` - Use a different port (default: 8000)
+- `--host 0.0.0.0` - Listen on all network interfaces (not recommended for public networks)
+
+### CLI (Terminal-based)
+
+For interactive terminal workflows or scripting:
+
+```sh
+# Linux/macOS
+python3 architect.py run
+
+# Windows Command Prompt
+py architect.py run
+```
+
+The CLI will prompt you for each step of the workflow.
+
+### VS Code with MCP (IDE Integration)
+
+Integrate with GitHub Copilot and VS Code—see [IDE host-model quickstart](#ide-host-model-quickstart) below.
+
 ## Choose how to run the agent
 
 | How you run it | Model setup |
 |---|---|
-| **VS Code with Copilot**, or another compatible IDE assistant, using **host mode** | **No separate model endpoint or API key.** Follow the [IDE host-model quickstart](#ide-host-model-quickstart); skip the endpoint sections below. |
-| CLI, web interface, or IDE **endpoint mode** | Configure two model endpoints and their credentials, following [Choose model endpoints](#choose-model-endpoints). |
+| **Web interface (easiest)** | Configure two model endpoints and their credentials, following [Choose model endpoints](#choose-model-endpoints). |
+| **VS Code with Copilot** (host mode, MCP) | **No separate model endpoint or API key.** Follow the [IDE host-model quickstart](#ide-host-model-quickstart); skip the endpoint sections below. |
+| **CLI or IDE endpoint mode** | Configure two model endpoints and their credentials, following [Choose model endpoints](#choose-model-endpoints). |
 
 ### IDE host-model quickstart
 
