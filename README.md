@@ -8,7 +8,7 @@ A local, requirements-first assistant with a CLI and browser interface. It compa
 
 - Python 3.11 or later and pip. All subsequent `python` examples mean **`python3` on Linux/macOS** or **`py` in Windows Command Prompt**. Run `python3 --version` / `python3 -m pip --version` or `py --version` / `py -m pip --version` to check. Install pip or a compatible Python version using your OS's package manager or the official Python installer if necessary.
 - Graphviz `dot` on PATH for PNG rendering. Install it using the commands below, reopen the terminal if needed, and run `dot -V`. Installing OS packages may require administrator privileges and configured package repositories.
-- Internet access to the three cloud documentation sites, pricing APIs, your model endpoints, and (for the interface styling) Tailwind's CDN.
+- Internet access to the three cloud documentation sites, pricing APIs, remote model endpoints when used, and (for the interface styling) Tailwind's CDN. Local Ollama inference does not require an internet connection once the models are downloaded.
 - Two distinct OpenAI-compatible chat-completions models supporting JSON-object responses. They may use different providers/endpoints; use genuinely independent providers where possible. Identical endpoint/model pairs are rejected, but different model names do not guarantee independence. Credentials must permit both models.
 - Optional: Terraform CLI on PATH for formatting; the Google Cloud Billing Catalog API and Application Default Credentials for GCP pricing; AWS credentials with `pricing:GetProducts` for AWS Price List API access. Azure retail pricing is publicly accessible. AWS pricing uses the `us-east-1` pricing API endpoint regardless of deployment region.
 
@@ -49,7 +49,116 @@ The installer uses pip's `--target` to place dependencies in `.architect-deps/` 
 
 For all remaining `python architect.py` examples, substitute **`python3`** on Linux/macOS or **`py`** in Windows Command Prompt, and run from the project root. The launcher loads the project-local dependencies; direct `python -m src.cli` does not use this installation.
 
-Configure both models using environment variables in your shell. For example, in Linux/macOS:
+## Choose model endpoints
+
+The agent needs a research model and a review model. You can use Gemini for both, local Ollama for both, or Gemini for one and Ollama for the other. The same endpoint/model pair is rejected; two model names on the same endpoint are accepted, but do not guarantee independent review or unbiased results. No OpenAI subscription is required for these choices.
+
+The application requests Chat Completions with JSON-object mode and validates the returned object against its schema. Model access, JSON-mode behavior, response quality and free-tier limits vary; the examples below have not been tested end-to-end with live provider accounts or local models. If a response fails validation, try a different compatible model; always review the results.
+
+### Option 1: Gemini API
+
+1. Sign in to [Google AI Studio](https://aistudio.google.com/) and create a Gemini API key on the [API keys page](https://aistudio.google.com/apikey). Keep it private; do not paste it into chat or commit it.
+2. Check [Gemini pricing](https://aistudio.google.com/docs/pricing) and your account's eligibility and rate limits. Selected models have a limited free tier; paid-tier usage may incur charges. Google states that free-tier content may be used to improve its products. Review the [terms](https://aistudio.google.com/docs/terms) before sending business information.
+3. Configure two different model IDs available to your account. The examples below use `gemini-4-hydrogen` and `gemini-3.8-flash`; check current availability and pricing. Both use Google's [OpenAI-compatible endpoint](https://aistudio.google.com/docs/openai), not an OpenAI API key.
+
+On Ubuntu, Red Hat or macOS, in a terminal:
+
+```sh
+export LLM_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
+export LLM_MODEL="gemini-4-hydrogen"
+export REVIEW_LLM_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
+export REVIEW_LLM_MODEL="gemini-3.8-flash"
+LLM_API_KEY="$(python3 -c 'import getpass; print(getpass.getpass("Gemini API key: "))')"
+export LLM_API_KEY
+export REVIEW_LLM_API_KEY="$LLM_API_KEY"
+```
+
+In Windows Command Prompt:
+
+```bat
+set "LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai"
+set "LLM_MODEL=gemini-4-hydrogen"
+set "REVIEW_LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai"
+set "REVIEW_LLM_MODEL=gemini-3.8-flash"
+set /p "LLM_API_KEY=Gemini API key: "
+set "REVIEW_LLM_API_KEY=%LLM_API_KEY%"
+```
+
+The Windows prompt displays the key as you type; use a private screen or your organization's secret-management method. These commands reuse the same key for both models. Run the agent from the same terminal; settings are not automatically available in another terminal or graphical application.
+
+### Option 2: local Ollama
+
+1. Install Ollama using its official instructions for [Linux](https://docs.ollama.com/linux) (Ubuntu or Red Hat), [macOS](https://docs.ollama.com/macos), or [Windows](https://docs.ollama.com/windows). This is separate from the agent's installation and does not require a Python virtual environment. Check Ollama's OS, hardware, disk and model requirements.
+2. Start the Ollama application or service. If no server is running, `ollama serve` starts it in a terminal; leave that terminal open and use another for the commands below. On Windows and macOS the application normally starts the server. Run `ollama list` to check the connection.
+3. Download two **local**, non-cloud models. For example, on any supported OS:
+
+   ```sh
+   ollama pull qwen3:8b
+   ollama pull gemma3:4b
+   ollama list
+   ```
+
+   These downloads require several GB of disk space and additional memory to run. Choose models and sizes suitable for your hardware; smaller models may produce less reliable results. Keep Ollama running while using the agent. Its [OpenAI-compatible API](https://docs.ollama.com/api/openai-compatibility) supports JSON mode.
+
+On Ubuntu, Red Hat or macOS, configure the models in the terminal where you run the agent:
+
+```sh
+export LLM_BASE_URL="http://localhost:11434/v1"
+export LLM_MODEL="qwen3:8b"
+export LLM_API_KEY="ollama"
+export REVIEW_LLM_BASE_URL="http://localhost:11434/v1"
+export REVIEW_LLM_MODEL="gemma3:4b"
+export REVIEW_LLM_API_KEY="ollama"
+```
+
+In Windows Command Prompt:
+
+```bat
+set "LLM_BASE_URL=http://localhost:11434/v1"
+set "LLM_MODEL=qwen3:8b"
+set "LLM_API_KEY=ollama"
+set "REVIEW_LLM_BASE_URL=http://localhost:11434/v1"
+set "REVIEW_LLM_MODEL=gemma3:4b"
+set "REVIEW_LLM_API_KEY=ollama"
+```
+
+`ollama` is a non-secret placeholder required by the agent; the local Ollama server ignores the API key. Keep the server bound to localhost. Local inference does not send prompts to a remote model provider, but the agent still accesses cloud documentation and pricing APIs. Ensure the model's context capacity is sufficient for the workflow; slow local inference can exceed the agent's 180-second request timeout.
+
+To mix the options, configure Gemini for research as above, then replace only `REVIEW_LLM_BASE_URL`, `REVIEW_LLM_MODEL` and `REVIEW_LLM_API_KEY` with the Ollama review settings. Install Ollama and pull `gemma3:4b` first. The review receives the architecture and other workflow data locally; the research stage still sends its inputs to Gemini.
+
+Downloaded Ollama models and Ollama itself are separate from this project. To remove an example model, run `ollama rm qwen3:8b` or `ollama rm gemma3:4b`; do so only if no other application needs it. For uninstalling Ollama, consult its OS-specific instructions above. The agent's uninstall command does not remove Ollama or its models.
+
+### Obtain OpenAI API access (optional)
+
+OpenAI is one option, not a requirement: the app can instead use other OpenAI-compatible Chat Completions endpoints that support JSON-object output. A GitHub Copilot or ChatGPT subscription does not automatically provide API access. OpenAI API billing is separate from ChatGPT billing and API calls can incur charges.
+
+To use OpenAI for **both** stages:
+
+1. Sign in or create an account on the [OpenAI API platform](https://platform.openai.com/). Select an organization and project, or ask your organization's administrator for access.
+2. Check [API billing](https://platform.openai.com/settings/organization/billing/overview) and add a payment method or credits if required for your account. Review [API pricing](https://developers.openai.com/api/docs/pricing) and your organization's [project spending controls](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform) before running the agent.
+3. On the [API keys page](https://platform.openai.com/api-keys), create a secret key for a project that can access your chosen models. Copy it securely when shown; the full key is only displayed on creation. One key can be used for both stages if it has access to both models. Never share it, commit it, or put it in chat.
+4. Choose **two different model IDs** from the [OpenAI model list](https://developers.openai.com/api/docs/models). Each must support Chat Completions with JSON-object mode (`response_format: {"type": "json_object"}`). Check availability to your project and current pricing. For example, `gpt-6.1-terra` and `gpt-6-luna` are documented as supporting Chat Completions and structured output; access and JSON-object behavior must still be verified for your account. Different models from the same provider are not fully independent; a second provider may offer a more independent review.
+5. In the environment-variable examples below, use `https://api.openai.com/v1` for **both** base URLs, put the two model IDs in `LLM_MODEL` and `REVIEW_LLM_MODEL`, and put the key in both `LLM_API_KEY` and `REVIEW_LLM_API_KEY`. If using a different review provider, use that provider's compatible URL, model ID and key instead. The app reads these variable names, **not** `OPENAI_API_KEY` automatically. It rejects identical URL/model pairs and requires a nonempty key for each stage.
+
+For Ubuntu Bash, you can enter one OpenAI key without displaying it or saving the typed key in shell history:
+
+```bash
+export LLM_BASE_URL="https://api.openai.com/v1"
+export REVIEW_LLM_BASE_URL="https://api.openai.com/v1"
+export LLM_MODEL="gpt-6.1-terra"
+export REVIEW_LLM_MODEL="gpt-6-luna"
+read -r -s -p "OpenAI API key: " LLM_API_KEY; echo
+export LLM_API_KEY
+export REVIEW_LLM_API_KEY="$LLM_API_KEY"
+```
+
+Run the agent in that same terminal. This example sends both stages to OpenAI and is not a guarantee of an unbiased review. Environment variables are available to the process and may be exposed to processes with sufficient access; use your organization's secret-management practices. If you enter literal keys in shell commands, they can be stored in shell history.
+
+If authentication fails, check the key and project permissions; if a model is unavailable, check its ID and project access; if quota or billing errors occur, check API billing and limits. See [OpenAI's API-key guidance](https://help.openai.com/en/articles/4936850-where-do-i-find-my-openai-api-key) and [API billing guidance](https://help.openai.com/en/articles/9039756-billing-settings-in-chatgpt-vs-platform).
+
+### Configure model environment variables
+
+For other compatible providers, use these templates to configure both models in your shell. Replace every placeholder with the values for your providers; do not run the templates unchanged or after one of the examples above, since they overwrite the existing settings. Avoid typing literal keys into commands saved in shell history. For example, in Linux/macOS:
 
 ```sh
 export LLM_BASE_URL="https://api.openai.com/v1"
