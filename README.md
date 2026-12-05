@@ -87,9 +87,13 @@ This mode opens the existing workflow inside VS Code and uses the VS Code Langua
    npm run package --prefix vscode-extension
    ```
 
-3. If the extension is not installed, open the Extensions view, select **... → Install from VSIX...**, and choose `vscode-extension/agentic-cloud-architect-0.1.0.vsix`. Install it on the workspace host when prompted. Alternatively, run `code --install-extension vscode-extension/agentic-cloud-architect-0.1.0.vsix` in the workspace terminal. Reload VS Code if requested.
+   `npm ci` installs build dependencies, and `npm run package` creates the VSIX; neither installs the extension in VS Code.
+
+3. If the extension is not installed, open the Extensions view, select **... → Install from VSIX...**, and choose `vscode-extension/agentic-cloud-architect-0.1.0.vsix`. In a remote workspace, install it on the workspace host when prompted. Reload VS Code if requested.
 4. On Windows, or if `python3` is not the interpreter used for installation, set **Cloud Architect: Python** to the absolute path of that non-virtual-environment Python executable in VS Code settings.
 5. Open the Command Palette (`Ctrl+Shift+P` on Windows/Linux, `Cmd+Shift+P` on macOS), run **Cloud Architect: Open with VS Code Models**, and approve VS Code's access request if shown. Select different research and review models in the webview. Review the data-sharing notice before starting.
+
+If the command is missing, check that **Agentic Cloud Architect** is installed and enabled in the Extensions view, including on the remote workspace host if applicable. Install the VSIX as in step 3 if necessary, then run **Developer: Reload Window** and search for **Cloud Architect** again. Check the VS Code version and any installation errors if it still does not appear.
 
 Closing the webview stops its local Python server and model bridge. Both listen only on loopback and use a temporary token; they are not intended to isolate mutually untrusted processes running as the same OS user. Inputs and generated architecture are sent to the selected model providers. Model responses must match the requested JSON schema; invalid responses and unavailable models are reported, not silently replaced. Different model IDs do not guarantee independent review. This integration is tested with mock VS Code model responses, not a live Copilot account.
 

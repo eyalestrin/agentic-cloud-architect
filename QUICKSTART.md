@@ -25,11 +25,13 @@ This installs dependencies to `.architect-deps/` within the project directory.
 ### Opening the VS Code Webview
 
 1. Open this project folder in VS Code.
-2. If the extension is not installed, select **Extensions → ... → Install from VSIX...** and choose `vscode-extension/agentic-cloud-architect-0.1.0.vsix`. If that file does not exist, build it using [VS Code webview setup](./README.md#vs-code-webview-setup).
+2. If the extension is not installed, select **Extensions → ... → Install from VSIX...** and choose `vscode-extension/agentic-cloud-architect-0.1.0.vsix`. In a remote workspace, install it on the workspace host when prompted. If the VSIX does not exist, build it using [VS Code webview setup](./README.md#vs-code-webview-setup); installing npm packages or building the VSIX does not install the extension in VS Code.
 3. Open the Command Palette (`Ctrl+Shift+P` on Windows/Linux, `Cmd+Shift+P` on macOS) and run **Cloud Architect: Open with VS Code Models**.
 4. Approve access if prompted, then select two different available models in the webview.
 
 See [VS Code webview setup](./README.md#vs-code-webview-setup) for remote workspaces and Python settings.
+
+If the command is missing, check that **Agentic Cloud Architect** is installed and enabled on the workspace host, then run **Developer: Reload Window** and search for **Cloud Architect** again.
 
 ### Using the VS Code Webview
 
