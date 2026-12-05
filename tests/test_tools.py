@@ -41,7 +41,7 @@ def test_renders_real_png(tmp_path):
                         "quantity": 730, "unit": "Hrs", "pricing_search": "AmazonEC2",
                         "pricing_explanation": "instance-hours"}],
     })
-    output = render_diagram("AWS", design, tmp_path)
+    output = render_diagram("AWS", design, tmp_path / "output folder")
     assert output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 

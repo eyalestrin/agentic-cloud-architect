@@ -1,4 +1,9 @@
 import json
+import asyncio
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -98,3 +103,106 @@ def test_web_sse_pause_resume_and_provider_gate(tmp_path, monkeypatch):
     response = client.get(stream_url)
     assert "event: result" in response.text
     assert '"research_model": "research"' in response.text
+
+
+def test_default_output_and_utf8_requirements(tmp_path, monkeypatch):
+    home = tmp_path / "user home"
+    home.mkdir()
+    monkeypatch.setattr(Path, "home", lambda: home)
+    request = ArchitectureRequest(business_problem="Serve customers in São Paulo reliably")
+    _, state = new_session(request)
+    output = Path(state["output_dir"])
+    assert output.parent == (home / "agentic-cloud-architect").resolve()
+    assert json.loads((output / "requirements.json").read_text(encoding="utf-8"))["business_problem"] == request.business_problem
+
+
+def test_cli_help_with_current_python():
+    result = subprocess.run([sys.executable, "-m", "src.cli", "--help"], capture_output=True, text=True, check=True)
+    assert "fetch-services" in result.stdout
+    assert "fetch-prices" in result.stdout
+
+
+def test_mcp_workflow_gates(tmp_path, monkeypatch):
+    from src import mcp_server
+
+    mock_integrations(monkeypatch)
+    bridge = mcp_server.ArchitectureSessions()
+    monkeypatch.setattr(mcp_server, "sessions", bridge)
+    monkeypatch.setattr(mcp_server, "generate_terraform", lambda state: {"status": "HCL parsed", "files": {}})
+    request = ArchitectureRequest(business_problem="A resilient retail application", output_directory=str(tmp_path))
+    with pytest.raises(ValueError, match="consent"):
+        mcp_server.start_architecture(request, False)
+    first = mcp_server.start_architecture(request, True)
+    assert first["type"] == "clarification_required"
+    session_id = first["session_id"]
+    with pytest.raises(ValueError, match="every clarification"):
+        mcp_server.answer_clarifications(session_id, {"residency": "EU"})
+    gate = mcp_server.answer_clarifications(session_id, {"residency": "EU", "technology_style": "creative"})
+    assert gate["type"] == "provider_confirmation"
+    with pytest.raises(ValueError, match="confirmation"):
+        mcp_server.confirm_provider(session_id, "AWS", False)
+    with pytest.raises(ValueError, match="reason"):
+        mcp_server.confirm_provider(session_id, "Azure", True)
+    with pytest.raises(ValueError, match="Complete"):
+        mcp_server.create_terraform(session_id, True)
+    result = mcp_server.confirm_provider(session_id, "AWS", True)
+    assert result["type"] == "result"
+    assert result["research_model"] == "research"
+    with pytest.raises(ValueError, match="consent"):
+        mcp_server.create_terraform(session_id, False)
+    assert mcp_server.create_terraform(session_id, True)["status"] == "HCL parsed"
+    with pytest.raises(ValueError, match="Unknown session"):
+        mcp_server.answer_clarifications("../bad", {})
+
+
+def test_mcp_stdio_connection():
+    from mcp import Client
+    from mcp.client.stdio import StdioServerParameters
+
+    async def verify():
+        params = StdioServerParameters(command=sys.executable, args=["-m", "src.mcp_server"],
+                                       cwd=Path(__file__).resolve().parents[1], env=os.environ.copy())
+        async with Client(params) as client:
+            tools = await client.list_tools()
+            assert {"architect_status", "start_architecture", "answer_clarifications",
+                    "confirm_provider", "create_terraform"} <= {tool.name for tool in tools.tools}
+            result = await client.call_tool("architect_status", {})
+            assert not result.is_error
+            assert result.structured_content == {"status": "ready", "server": "agentic-cloud-architect"}
+
+    asyncio.run(verify())
+
+
+def test_mcp_tool_calls_follow_real_protocol(tmp_path, monkeypatch):
+    from mcp import Client
+    from src import mcp_server
+
+    mock_integrations(monkeypatch)
+    monkeypatch.setattr(mcp_server, "sessions", mcp_server.ArchitectureSessions())
+
+    async def verify():
+        async with Client(mcp_server.mcp) as client:
+            response = await client.call_tool("start_architecture", {
+                "request": {"business_problem": "A resilient retail application", "output_directory": str(tmp_path)},
+                "user_confirmed_data_sharing": True,
+            })
+            assert not response.is_error
+            data = response.structured_content
+            assert data["type"] == "clarification_required"
+            session_id = data["session_id"]
+            response = await client.call_tool("answer_clarifications", {
+                "session_id": session_id, "answers": {"residency": "EU", "technology_style": "creative"},
+            })
+            assert response.structured_content["type"] == "provider_confirmation"
+            response = await client.call_tool("confirm_provider", {
+                "session_id": session_id, "provider": "AWS", "user_confirmed": False,
+            })
+            assert response.is_error
+            response = await client.call_tool("confirm_provider", {
+                "session_id": session_id, "provider": "AWS", "user_confirmed": True,
+            })
+            assert response.structured_content["type"] == "result"
+            response = await client.call_tool("create_terraform", {"session_id": session_id, "user_confirmed": False})
+            assert response.is_error
+
+    asyncio.run(verify())

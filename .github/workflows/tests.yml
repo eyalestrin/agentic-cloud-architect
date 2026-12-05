@@ -1,0 +1,55 @@
+name: Cross-platform tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install Graphviz on Ubuntu
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y graphviz
+      - name: Install Graphviz on macOS
+        if: runner.os == 'macOS'
+        run: brew install graphviz
+      - name: Install Graphviz on Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          choco install graphviz -y --no-progress
+          echo C:\Program Files\Graphviz\bin>>%GITHUB_PATH%
+      - name: Verify Graphviz and install project
+        run: |
+          dot -V
+          python -m pip install -e ".[test]"
+      - name: Run tests
+        run: python -m pytest -q
+
+  redhat-ubi:
+    runs-on: ubuntu-latest
+    container: registry.access.redhat.com/ubi10/ubi:latest
+    steps:
+      - name: Install Python, Git and Graphviz
+        run: dnf install -y python3 python3-pip git graphviz
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: python3 -m pip install --target "$RUNNER_TEMP/python-deps" ".[test]"
+      - name: Run tests
+        run: |
+          dot -V
+          PYTHONPATH="$RUNNER_TEMP/python-deps" python3 -m pytest -q
