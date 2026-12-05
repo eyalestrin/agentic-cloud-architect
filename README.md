@@ -9,7 +9,7 @@ A local, requirements-first assistant with a CLI and browser interface. It compa
 - Python 3.11 or later and pip. All subsequent `python` examples mean **`python3` on Linux/macOS** or **`py` in Windows Command Prompt**. Run `python3 --version` / `python3 -m pip --version` or `py --version` / `py -m pip --version` to check. Install pip or a compatible Python version using your OS's package manager or the official Python installer if necessary.
 - Graphviz `dot` on PATH for PNG rendering. Install it using the commands below, reopen the terminal if needed, and run `dot -V`. Installing OS packages may require administrator privileges and configured package repositories.
 - Internet access to the three cloud documentation sites, pricing APIs, remote model endpoints when used, and (for the interface styling) Tailwind's CDN. Local Ollama inference does not require an internet connection once the models are downloaded.
-- Two distinct OpenAI-compatible chat-completions models supporting JSON-object responses. They may use different providers/endpoints; use genuinely independent providers where possible. Identical endpoint/model pairs are rejected, but different model names do not guarantee independence. Credentials must permit both models.
+- CLI, web and MCP endpoint mode need two OpenAI-compatible chat-completions models supporting JSON-object responses and the appropriate credentials. Alternatively, MCP host mode requires a host that supports model sampling and supplies two distinct reported model IDs. Different IDs do not guarantee independent review; see [Use inside an AI assistant](#use-inside-an-ai-assistant).
 - Optional: Terraform CLI on PATH for formatting; the Google Cloud Billing Catalog API and Application Default Credentials for GCP pricing; AWS credentials with `pricing:GetProducts` for AWS Price List API access. Azure retail pricing is publicly accessible. AWS pricing uses the `us-east-1` pricing API endpoint regardless of deployment region.
 
 Install Graphviz for the host OS:
@@ -51,7 +51,7 @@ For all remaining `python architect.py` examples, substitute **`python3`** on Li
 
 ## Choose model endpoints
 
-The agent needs a research model and a review model. You can use Gemini for both, local Ollama for both, or Gemini for one and Ollama for the other. The same endpoint/model pair is rejected; two model names on the same endpoint are accepted, but do not guarantee independent review or unbiased results. No OpenAI subscription is required for these choices.
+The CLI, web interface and MCP endpoint mode need a research model and a review model. You can use Gemini for both, local Ollama for both, or Gemini for one and Ollama for the other. The same endpoint/model pair is rejected; two model names on the same endpoint are accepted, but do not guarantee independent review or unbiased results. No OpenAI subscription is required for these choices. MCP host mode is an alternative; see [Use inside an AI assistant](#use-inside-an-ai-assistant).
 
 The application requests Chat Completions with JSON-object mode and validates the returned object against its schema. Model access, JSON-mode behavior, response quality and free-tier limits vary; the examples below have not been tested end-to-end with live provider accounts or local models. If a response fails validation, try a different compatible model; always review the results.
 
@@ -225,12 +225,21 @@ Open <http://127.0.0.1:8000>. Fill in the business case and any known constraint
 
 ## Use inside an AI assistant
 
-The same workflow is available as a **local stdio MCP server** for VS Code with GitHub Copilot, Google Antigravity, Claude Code, Claude Desktop and AWS Kiro. This is a tool integration, not a native extension or a replacement for the host's own model. The MCP server independently calls the two configured OpenAI-compatible endpoints; a Copilot, Claude, Gemini or Kiro subscription **does not** provide those API credentials automatically. It uses the same Graphviz, pricing, skill files and Terraform tools as the CLI. The host model sees tool inputs and results as part of the chat; check its data-handling policies too.
+The same workflow is available as a **local stdio MCP server** for VS Code with GitHub Copilot, Google Antigravity, Claude Code, Claude Desktop and AWS Kiro. This is a tool integration, not a native extension. Choose either:
+
+- **Endpoint mode (default):** the server calls the two configured OpenAI-compatible endpoints. An IDE subscription does not automatically supply their API credentials.
+- **Host mode:** the server requests research and review completions from a sampling-capable MCP host. No separate model endpoint or API key is configured in the server. The host's own model access, policies, approvals, quotas and possible subscription or premium-request charges still apply.
+
+Host mode is available only if the connected host advertises MCP sampling and supports the negotiated protocol's sampling flow; simply having an IDE subscription is not enough. VS Code documents [Copilot sampling support](https://code.visualstudio.com/api/extension-guides/ai/mcp#sampling), but actual availability depends on the session, host and account. Other listed hosts may not support it. MCP sampling is deprecated in newer protocol revisions and may be removed; use endpoint mode if it is unavailable. Host mode was tested with mock MCP clients, not a live Copilot or other IDE account.
+
+The host controls model selection: the research and review names you give are **preferences**, not guaranteed choices. The server records the actual IDs reported by the host, fails if the host reports the same ID for both stages or changes the research model during the session, and does not silently fall back to another endpoint. Different IDs may still be aliases for the same underlying model and do not prove independence. The host must return a JSON object matching the requested schema; invalid or truncated responses fail. Check results and model identities yourself.
+
+Both modes use the same Graphviz, pricing, skill files and Terraform tools as the CLI. The host model sees tool inputs and results as part of the chat; check its data-handling policies too.
 
 ### Common setup
 
 1. Install the project and prerequisites as described above, in the environment where the host will run the server. Keep the checkout in place; the launcher uses its code and skill files. When dependencies change, uninstall and reinstall the project-local dependencies.
-2. Set `LLM_MODEL`, `LLM_API_KEY`, `REVIEW_LLM_MODEL`, `REVIEW_LLM_API_KEY`, and, if needed, `LLM_BASE_URL` and `REVIEW_LLM_BASE_URL` for the **server process**, not just the chat session. The defaults for both base URLs are `https://api.openai.com/v1`. The model/endpoint combinations must differ. Configure AWS/GCP credentials separately when using their billing APIs.
+2. For **endpoint mode**, set `LLM_MODEL`, `LLM_API_KEY`, `REVIEW_LLM_MODEL`, `REVIEW_LLM_API_KEY`, and, if needed, `LLM_BASE_URL` and `REVIEW_LLM_BASE_URL` for the **server process**, not just the chat session. The defaults for both base URLs are `https://api.openai.com/v1`. The model/endpoint combinations must differ. For **host mode**, these model variables are not needed. Configure AWS/GCP credentials separately when using their billing APIs in either mode.
 3. Find the **absolute path of the same Python interpreter used for installation**:
 
    ```sh
@@ -238,7 +247,20 @@ The same workflow is available as a **local stdio MCP server** for VS Code with 
    ```
 
    In Windows Command Prompt use `py -c "import sys; print(sys.executable)"`. Use that full path as the MCP command. Also find the absolute path of this checkout's `architect.py` (for example with `pwd` on Linux/macOS or `cd` in Windows Command Prompt). Windows paths in JSON need doubled backslashes, for example `"C:\\Users\\you\\project\\architect.py"`, or use forward slashes.
-4. Configure the host as described below, trust the local server, and enable its tools. For graphical apps, environment variables exported in a terminal might not reach the application. Start the app with those variables or use its private MCP environment configuration. A typical personal config entry is:
+4. Configure the host as described below, trust the local server, and enable its tools. For graphical apps, environment variables exported in a terminal might not reach the application. The following personal configuration is sufficient for **host mode**:
+
+   ```json
+   {
+     "mcpServers": {
+       "cloud-architect": {
+         "command": "/absolute/path/to/python3",
+         "args": ["/absolute/path/to/agentic-cloud-architect/architect.py", "mcp"]
+       }
+     }
+   }
+   ```
+
+   For **endpoint mode**, start the app with the variables or use its private MCP environment configuration. A typical personal config entry is:
 
    ```json
    {
@@ -266,7 +288,7 @@ The same workflow is available as a **local stdio MCP server** for VS Code with 
 
 - **VS Code / GitHub Copilot:** Select the Copilot session target, open **Chat: Open Customizations → MCP Servers → Add Server**, choose **Command (stdio)**, and enter the Python command followed by the absolute path to `architect.py` and `mcp`. Choose a personal destination. Alternatively add the entry above to `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`); the Copilot format also supports `"type": "stdio"` and `"tools": ["*"]`. The workspace `.mcp.json` is shareable, so never put credentials there. Use [VS Code's MCP guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers) if the UI differs.
 - **Google Antigravity:** In the IDE agent panel select **… → MCP Servers → Manage MCP Servers → View raw config** and merge the entry above into the personal `~/.gemini/config/mcp_config.json`, or use a workspace `.agents/mcp_config.json` without credentials. The app also exposes MCP management under **Customizations → Installed**. Add `"timeoutSeconds": 600` to the server entry if long-running architecture calls time out. See [Antigravity MCP documentation](https://antigravity.google/docs/mcp/).
-- **Claude Code:** From a terminal where the model variables are set, register the server in user scope, substituting the interpreter path (quote paths with spaces):
+- **Claude Code:** Register the server in user scope, substituting the interpreter path (quote paths with spaces). Set model variables in the terminal first only if using endpoint mode:
 
   ```sh
   claude mcp add --scope user --transport stdio cloud-architect -- /absolute/path/to/python3 /absolute/path/to/agentic-cloud-architect/architect.py mcp
@@ -279,7 +301,9 @@ The same workflow is available as a **local stdio MCP server** for VS Code with 
 
 ### Run the workflow in chat
 
-Ask the host: “Use cloud-architect to design a solution for my business case. Ask me for the case and output folder first; show me each approval step.” Supply the business case, the output parent or the home-directory default, and consent to sending the requirements to the configured model endpoints. Answer the questions the tool returns. The server then returns the weighted comparison; explicitly choose a provider and give a reason for overriding the recommendation. Review the result, independent-model critique, price candidates and PNG path before requesting Terraform. The generated `requirements.json`, `result.json`, diagram and optional Terraform ZIP are stored in the per-run output folder on the server host.
+For host mode, ask: **“Use cloud-architect in host model mode. Ask me for my business case, output folder, and research and review model preferences. Show each approval step.”** After providing your preferences, inspect the `start_architecture` tool call: it must include `model_source: "host"`, `research_model_hint` and `review_model_hint`. Approve sampling requests in the host when prompted. The host chooses the actual models; inspect the reported research model at each approval gate. If it cannot provide different reported IDs, the run stops. Restart with different preferences or use endpoint mode. Do not enter API keys in chat.
+
+For endpoint mode, ask the host to use cloud-architect with configured endpoints; `model_source` defaults to `"endpoints"`. In either mode, supply the business case and output parent or home-directory default, and consent to sharing the data with the selected model services. Answer the questions the tool returns. The server then returns the weighted comparison; explicitly choose a provider and give a reason for overriding the recommendation. Review the result, reported models, critique, price candidates and PNG path before requesting Terraform. The generated `requirements.json`, `result.json`, diagram and optional Terraform ZIP are stored in the per-run output folder on the server host.
 
 The tools require explicit confirmation fields before model data sharing, provider selection, and Terraform generation, but those fields are supplied by the host assistant and **cannot independently prove user consent**. Review and approve tool calls in the host, keep auto-approval disabled, and reject calls that don't reflect your wishes. Terraform is never applied. The model calls and reference/price lookups may take several minutes; some hosts need their MCP tool timeout increased.
 

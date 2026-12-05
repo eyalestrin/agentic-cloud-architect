@@ -124,3 +124,4 @@ class WorkflowState(TypedDict, total=False):
     costs: list
     review: dict
     diagram: str
+    terraform_result: dict

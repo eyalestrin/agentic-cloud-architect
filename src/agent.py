@@ -47,8 +47,12 @@ def clarify(state: WorkflowState) -> dict:
     return {"answers": answers}
 
 
-def evaluate(state: WorkflowState) -> dict:
+def refresh_references(_state: WorkflowState) -> dict:
     references.refresh()
+    return {}
+
+
+def evaluate(state: WorkflowState) -> dict:
     evaluation = llm.ask("evaluation", {
         "request": state["request"], "discovery": state["discovery"], "answers": state.get("answers", {}),
         "official_sources": references.context(),
@@ -86,9 +90,13 @@ def design(state: WorkflowState) -> dict:
     raise RuntimeError(f"Unable to render a valid diagram after three attempts: {last_error}")
 
 
-def review(state: WorkflowState) -> dict:
+def price(state: WorkflowState) -> dict:
     architecture = Design.model_validate(state["design"])
-    costs = [candidates(state["provider"], component) for component in architecture.components]
+    return {"costs": [candidates(state["provider"], component) for component in architecture.components]}
+
+
+def review(state: WorkflowState) -> dict:
+    costs = state["costs"]
     assessment = llm.ask("evaluation", {
         "task": "Independently critically review the evaluation and design against the same constraints. Identify unsupported claims, pricing and residency gaps, biases and alternatives; do not blindly endorse.",
         "requirements": state["request"], "answers": state.get("answers", {}),
@@ -100,7 +108,7 @@ def review(state: WorkflowState) -> dict:
         "evaluation": state["evaluation"], "totals": Evaluation.model_validate(state["evaluation"]).totals(),
         "provider": state["provider"], "override_reason": state.get("override_reason", ""),
         "design": state["design"], "costs": costs, "review": assessment.model_dump(),
-        "research_model": llm.configuration()[1], "review_model": llm.configuration(True)[1],
+        "research_model": llm.model_name(), "review_model": llm.model_name(True),
     }
     save_json(Path(state["output_dir"]) / "result.json", result)
     return {"costs": costs, "review": assessment.model_dump()}
@@ -109,15 +117,18 @@ def review(state: WorkflowState) -> dict:
 def build_graph():
     graph = StateGraph(WorkflowState)
     for name, function in (("extract_requirements", extract), ("clarify_constraints", clarify),
-                           ("evaluate_waf", evaluate), ("confirm_provider", confirm),
-                           ("design_architecture", design), ("independent_review", review)):
+                           ("refresh_references", refresh_references), ("evaluate_waf", evaluate),
+                           ("confirm_provider", confirm), ("design_architecture", design),
+                           ("price_architecture", price), ("independent_review", review)):
         graph.add_node(name, function)
     graph.add_edge(START, "extract_requirements")
     graph.add_edge("extract_requirements", "clarify_constraints")
-    graph.add_edge("clarify_constraints", "evaluate_waf")
+    graph.add_edge("clarify_constraints", "refresh_references")
+    graph.add_edge("refresh_references", "evaluate_waf")
     graph.add_edge("evaluate_waf", "confirm_provider")
     graph.add_edge("confirm_provider", "design_architecture")
-    graph.add_edge("design_architecture", "independent_review")
+    graph.add_edge("design_architecture", "price_architecture")
+    graph.add_edge("price_architecture", "independent_review")
     graph.add_edge("independent_review", END)
     return graph.compile(checkpointer=MemorySaver())
 

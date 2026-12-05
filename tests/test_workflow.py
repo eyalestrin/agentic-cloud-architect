@@ -209,3 +209,183 @@ def test_mcp_tool_calls_follow_real_protocol(tmp_path, monkeypatch):
             assert response.is_error
 
     asyncio.run(verify())
+
+
+@pytest.mark.parametrize("same_model", [False, True])
+@pytest.mark.parametrize("protocol_mode", ["auto", "legacy"])
+def test_mcp_host_sampling_uses_reported_models(tmp_path, same_model, protocol_mode):
+    from mcp import Client, types
+    from mcp.client.stdio import StdioServerParameters
+
+    calls = []
+    root = Path(__file__).resolve().parents[1]
+    script = """
+import architect
+architect.activate()
+from src import agent, mcp_server
+agent.references.refresh = lambda: None
+agent.references.context = lambda: {}
+agent.render_diagram = lambda provider, design, output: output / "architecture.png"
+pricing_calls = []
+def candidates(provider, component):
+    pricing_calls.append(component)
+    return {"status": "unavailable", "call": len(pricing_calls)}
+agent.candidates = candidates
+agent.write_terraform = lambda files, output: {"status": "HCL parsed", "files": {}}
+mcp_server.main()
+"""
+    env = os.environ.copy()
+    for name in ("LLM_MODEL", "LLM_API_KEY", "REVIEW_LLM_MODEL", "REVIEW_LLM_API_KEY"):
+        env.pop(name, None)
+
+    async def sample(context, params):
+        hint = params.model_preferences.hints[0].name
+        calls.append(hint)
+        if '"title": "Discovery"' in params.system_prompt:
+            data = Discovery(requirements="workload", residency_specified=False,
+                             technology_style_specified=False, questions=[]).model_dump()
+        elif '"title": "Evaluation"' in params.system_prompt:
+            data = evaluation().model_dump()
+        elif '"title": "Design"' in params.system_prompt:
+            data = {
+                "summary": "Architecture", "framework_assessment": "Assessment", "sources": [],
+                "components": [{"id": "app", "label": "App", "icon_module": "diagrams.aws.compute",
+                                "icon_class": "EC2", "service": "EC2", "region": "us-east-1",
+                                "quantity": 1, "unit": "Hrs", "pricing_search": "AmazonEC2",
+                                "pricing_explanation": "hours"}], "edges": [],
+            }
+        elif '"title": "Review"' in params.system_prompt:
+            data = Review(findings=["Review assumptions"], alternative="Alternative", limitations=[]).model_dump()
+        elif '"title": "TerraformFiles"' in params.system_prompt:
+            data = {"main_tf": "", "variables_tf": "", "outputs_tf": "", "versions_tf": ""}
+        else:
+            raise AssertionError("Unexpected schema")
+        model = "research-actual" if hint == "research-preference" or same_model else "review-actual"
+        return types.CreateMessageResult(role="assistant", model=model, stop_reason="endTurn",
+                                         content=types.TextContent(type="text", text=json.dumps(data)))
+
+    async def verify():
+        params = StdioServerParameters(command=sys.executable, args=["-c", script], cwd=root, env=env)
+        async with Client(params, sampling_callback=sample, mode=protocol_mode) as client:
+            response = await client.call_tool("start_architecture", {
+                "request": {"business_problem": "A resilient retail application", "output_directory": str(tmp_path)},
+                "user_confirmed_data_sharing": True, "model_source": "host",
+                "research_model_hint": "research-preference", "review_model_hint": "review-preference",
+            })
+            assert not response.is_error, response
+            assert response.structured_content["research_model"] == "research-actual"
+            session_id = response.structured_content["session_id"]
+            response = await client.call_tool("answer_clarifications", {
+                "session_id": session_id, "answers": {"residency": "EU", "technology_style": "creative"},
+            })
+            assert not response.is_error, response
+            response = await client.call_tool("confirm_provider", {
+                "session_id": session_id, "provider": "AWS", "user_confirmed": True,
+            })
+            if same_model:
+                assert response.is_error
+                assert "research model for review" in response.content[0].text
+                assert not list(tmp_path.glob("*/result.json"))
+            else:
+                assert not response.is_error, response
+                assert response.structured_content["research_model"] == "research-actual"
+                assert response.structured_content["review_model"] == "review-actual"
+                result_file = next(tmp_path.glob("*/result.json"))
+                stored = json.loads(result_file.read_text(encoding="utf-8"))
+                assert stored["research_model"] == "research-actual"
+                assert stored["review_model"] == "review-actual"
+                assert stored["costs"][0]["call"] == 1
+            assert calls == ["research-preference"] * 3 + ["review-preference"]
+            if not same_model:
+                response = await client.call_tool("create_terraform", {
+                    "session_id": session_id, "user_confirmed": True,
+                })
+                assert not response.is_error, response
+                assert response.structured_content["status"] == "HCL parsed"
+                assert calls[-1] == "research-preference"
+
+    asyncio.run(verify())
+
+
+def test_mcp_host_sampling_requires_client_capability(tmp_path, monkeypatch):
+    from mcp import Client
+    from src import mcp_server
+
+    monkeypatch.setattr(mcp_server, "sessions", mcp_server.ArchitectureSessions())
+
+    async def verify():
+        async with Client(mcp_server.mcp) as client:
+            response = await client.call_tool("start_architecture", {
+                "request": {"business_problem": "A resilient retail application", "output_directory": str(tmp_path)},
+                "user_confirmed_data_sharing": True, "model_source": "host",
+                "research_model_hint": "research", "review_model_hint": "review",
+            })
+            assert response.is_error
+            assert "does not advertise sampling" in response.content[0].text
+            assert not list(tmp_path.iterdir())
+
+    asyncio.run(verify())
+
+
+@pytest.mark.parametrize(("model", "text", "error"), [
+    ("", "{}", "did not report the model"),
+    ("research", "not JSON", "invalid Discovery JSON"),
+])
+def test_mcp_host_sampling_rejects_invalid_responses(tmp_path, monkeypatch, model, text, error):
+    from mcp import Client, types
+    from src import mcp_server
+
+    monkeypatch.setattr(mcp_server, "sessions", mcp_server.ArchitectureSessions())
+
+    async def sample(context, params):
+        return types.CreateMessageResult(role="assistant", model=model,
+                                         content=types.TextContent(type="text", text=text))
+
+    async def verify():
+        async with Client(mcp_server.mcp, sampling_callback=sample) as client:
+            response = await client.call_tool("start_architecture", {
+                "request": {"business_problem": "A resilient retail application", "output_directory": str(tmp_path)},
+                "user_confirmed_data_sharing": True, "model_source": "host",
+                "research_model_hint": "research", "review_model_hint": "review",
+            })
+            assert response.is_error
+            assert error in response.content[0].text
+            assert not list(tmp_path.glob("*/result.json"))
+
+    asyncio.run(verify())
+
+
+def test_mcp_sampling_continuation_rejects_changed_tool_arguments(tmp_path, monkeypatch):
+    from mcp import Client, types
+    from mcp.shared.exceptions import MCPError
+    from src import mcp_server
+
+    monkeypatch.setattr(mcp_server, "sessions", mcp_server.ArchitectureSessions())
+
+    async def sample(context, params):
+        raise AssertionError("This test handles the sampling response manually")
+
+    async def verify():
+        async with Client(mcp_server.mcp, sampling_callback=sample) as client:
+            arguments = {
+                "request": {"business_problem": "A resilient retail application", "output_directory": str(tmp_path)},
+                "user_confirmed_data_sharing": True, "model_source": "host",
+                "research_model_hint": "research", "review_model_hint": "review",
+            }
+            pending = await client.session.call_tool("start_architecture", arguments, allow_input_required=True)
+            assert isinstance(pending, types.InputRequiredResult)
+            result = types.CreateMessageResult(role="assistant", model="research",
+                content=types.TextContent(type="text", text=json.dumps({
+                    "requirements": "workload", "residency_specified": False,
+                    "technology_style_specified": False, "questions": [],
+                })))
+            with pytest.raises(MCPError, match="Invalid or expired requestState"):
+                await client.session.call_tool("start_architecture",
+                    {**arguments, "review_model_hint": "changed"}, request_state=pending.request_state,
+                    input_responses={"model": result}, allow_input_required=True)
+            response = await client.session.call_tool("start_architecture", arguments, request_state=pending.request_state,
+                input_responses={"model": result}, allow_input_required=True)
+            assert not response.is_error
+            assert response.structured_content["type"] == "clarification_required"
+
+    asyncio.run(verify())
