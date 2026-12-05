@@ -116,8 +116,10 @@ def test_default_output_and_utf8_requirements(tmp_path, monkeypatch):
     assert json.loads((output / "requirements.json").read_text(encoding="utf-8"))["business_problem"] == request.business_problem
 
 
-def test_cli_help_with_current_python():
-    result = subprocess.run([sys.executable, "-m", "src.cli", "--help"], capture_output=True, text=True, check=True)
+def test_cli_help_with_current_python(tmp_path):
+    launcher = Path(__file__).resolve().parents[1] / "architect.py"
+    result = subprocess.run([sys.executable, str(launcher), "--help"], cwd=tmp_path,
+                            capture_output=True, text=True, check=True)
     assert "fetch-services" in result.stdout
     assert "fetch-prices" in result.stdout
 
@@ -155,13 +157,14 @@ def test_mcp_workflow_gates(tmp_path, monkeypatch):
         mcp_server.answer_clarifications("../bad", {})
 
 
-def test_mcp_stdio_connection():
+def test_mcp_stdio_connection(tmp_path):
     from mcp import Client
     from mcp.client.stdio import StdioServerParameters
 
     async def verify():
-        params = StdioServerParameters(command=sys.executable, args=["-m", "src.mcp_server"],
-                                       cwd=Path(__file__).resolve().parents[1], env=os.environ.copy())
+        launcher = Path(__file__).resolve().parents[1] / "architect.py"
+        params = StdioServerParameters(command=sys.executable, args=[str(launcher), "mcp"],
+                                       cwd=tmp_path, env=os.environ.copy())
         async with Client(params) as client:
             tools = await client.list_tools()
             assert {"architect_status", "start_architecture", "answer_clarifications",

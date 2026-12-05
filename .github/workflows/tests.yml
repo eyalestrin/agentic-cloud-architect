@@ -36,9 +36,9 @@ jobs:
       - name: Verify Graphviz and install project
         run: |
           dot -V
-          python -m pip install -e ".[test]"
+          python architect.py install --test
       - name: Run tests
-        run: python -m pytest -q
+        run: python architect.py test
 
   redhat-ubi:
     runs-on: ubuntu-latest
@@ -48,8 +48,8 @@ jobs:
         run: dnf install -y python3 python3-pip git graphviz
       - uses: actions/checkout@v4
       - name: Install test dependencies
-        run: python3 -m pip install --target "$RUNNER_TEMP/python-deps" ".[test]"
+        run: python3 architect.py install --test
       - name: Run tests
         run: |
           dot -V
-          PYTHONPATH="$RUNNER_TEMP/python-deps" python3 -m pytest -q
+          python3 architect.py test

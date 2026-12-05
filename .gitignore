@@ -6,3 +6,5 @@ __pycache__/
 build/
 dist/
 references/generated/
+.architect-deps/
+.architect-install-*/

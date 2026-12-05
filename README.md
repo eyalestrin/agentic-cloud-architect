@@ -21,21 +21,33 @@ Install Graphviz for the host OS:
 | macOS | `brew install graphviz` | Requires [Homebrew](https://brew.sh/). |
 | Windows Command Prompt | `winget install --id Graphviz.Graphviz --exact` | Install [Python for Windows](https://www.python.org/downloads/windows/) and enable the Python launcher. Ensure the Graphviz `bin` directory is on PATH. |
 
+On Ubuntu, run these as separate commands:
+
+```sh
+sudo apt update
+sudo apt install graphviz
+dot -V
+```
+
+Use the full `sudo apt install graphviz` command: `install graphviz` alone is not the package installer. When prompted, enter your Ubuntu user password; characters are not displayed while typing. If the password is rejected, check your keyboard layout and Caps Lock. If you have forgotten it or lack sudo access, contact your system administrator.
+
 ## Installation
 
-Clone or download the project and run the matching command **from its root directory**. The editable install keeps using this checkout for the skill and web files, so do not move or delete it afterward. No virtual environment is required:
+Clone or download the project and run the matching command **from its root directory**:
 
 ```sh
 # Ubuntu, Red Hat and macOS
-python3 -m pip install --user -e .
+python3 architect.py install
 ```
 
 ```bat
 :: Windows Command Prompt
-py -m pip install --user -e .
+py architect.py install
 ```
 
-On systems that prohibit user installs into an externally managed Python, use `pipx install --editable .` (if supported by your pipx version), or install in an environment managed by your organization. Pipx uses an isolated environment internally. For all `python -m src.cli` and `python -m uvicorn` examples below, stay in the project root and substitute `python3` or `py` as described above; alternatively, use the installed `cloud-architect` command if its scripts directory is on PATH.
+The installer uses pip's `--target` to place dependencies in `.architect-deps/` inside this checkout. It does **not** create a virtual environment, change system Python, or require `--break-system-packages` or `sudo`. It downloads binary wheels only; installation fails explicitly if compatible wheels are unavailable for your Python or platform. The checkout must remain in place and writable. Use the same Python implementation, major/minor version and machine architecture for installation and execution; after changing them, uninstall and reinstall. To refresh dependencies, run `python3 architect.py uninstall` followed by `python3 architect.py install` (or use `py` on Windows). This removes only the recognized project-local dependencies before reinstalling.
+
+For all remaining `python architect.py` examples, substitute **`python3`** on Linux/macOS or **`py`** in Windows Command Prompt, and run from the project root. The launcher loads the project-local dependencies; direct `python -m src.cli` does not use this installation.
 
 Configure both models using environment variables in your shell. For example, in Linux/macOS:
 
@@ -64,7 +76,7 @@ These settings last for the current terminal session. An OpenAI-compatible endpo
 ## Usage
 
 ```sh
-python -m src.cli
+python architect.py
 ```
 
 Enter the business case first, choose an output parent (default `~/agentic-cloud-architect` on Linux/macOS or `C:\Users\<username>\agentic-cloud-architect` on a typical Windows installation), and answer any clarification questions, including data residency and conventional versus creative design when missing. The default uses the current user's home directory, which may differ from these examples. Review the scored comparison, confirm or override the provider (an override needs a reason), and inspect the diagram, pricing evidence and independent review. Answer yes to generate Terraform only after accepting the results. A unique timestamp-and-UUID folder is created for every run. It contains `requirements.json`, `result.json`, `architecture.png`, and, if requested, `terraform/` and `terraform.zip`.
@@ -72,17 +84,17 @@ Enter the business case first, choose an output parent (default `~/agentic-cloud
 To refine a previous run:
 
 ```sh
-python -m src.cli --requirements /path/to/previous/requirements.json
+python architect.py --requirements /path/to/previous/requirements.json
 ```
 
-On Windows, for example: `py -m src.cli --requirements "C:\Users\yourname\agentic-cloud-architect\run-folder\requirements.json"`. Quote paths containing spaces. The previous prompt, fields and clarifications are retained; you can replace the business case. Edit a copy of the JSON to change other saved constraints before importing it. Each rerun creates a fresh output directory.
+On Windows, for example: `py architect.py --requirements "C:\Users\yourname\agentic-cloud-architect\run-folder\requirements.json"`. Quote paths containing spaces. The previous prompt, fields and clarifications are retained; you can replace the business case. Edit a copy of the JSON to change other saved constraints before importing it. Each rerun creates a fresh output directory.
 
 ### Web interface quickstart
 
 Set the environment variables above in the same terminal, then:
 
 ```sh
-python -m uvicorn src.web.server:app --host 127.0.0.1 --port 8000
+python architect.py web
 ```
 
 Open <http://127.0.0.1:8000>. Fill in the business case and any known constraints, or import a previous `requirements.json`. Respond to clarification and provider-approval cards. Review the results before using the Terraform button. The browser streams progress using SSE. The server is designed **only for local single-user use**: it has no authentication and must not be exposed on a network or behind a public proxy. Sessions/checkpoints are held in memory and disappear on restart; output files remain on disk. The output path is interpreted on the server host.
@@ -93,7 +105,7 @@ The same workflow is available as a **local stdio MCP server** for VS Code with 
 
 ### Common setup
 
-1. Install the project and prerequisites as described above, in the environment where the host will run the server. Keep the checkout in place; the editable installation uses its skill files. Re-run the installation command after updating the project to install the `mcp` dependency.
+1. Install the project and prerequisites as described above, in the environment where the host will run the server. Keep the checkout in place; the launcher uses its code and skill files. When dependencies change, uninstall and reinstall the project-local dependencies.
 2. Set `LLM_MODEL`, `LLM_API_KEY`, `REVIEW_LLM_MODEL`, `REVIEW_LLM_API_KEY`, and, if needed, `LLM_BASE_URL` and `REVIEW_LLM_BASE_URL` for the **server process**, not just the chat session. The defaults for both base URLs are `https://api.openai.com/v1`. The model/endpoint combinations must differ. Configure AWS/GCP credentials separately when using their billing APIs.
 3. Find the **absolute path of the same Python interpreter used for installation**:
 
@@ -101,8 +113,7 @@ The same workflow is available as a **local stdio MCP server** for VS Code with 
    python3 -c "import sys; print(sys.executable)"
    ```
 
-   In Windows Command Prompt use `py -c "import sys; print(sys.executable)"`. Use that full path as the MCP command. Windows paths in JSON need doubled backslashes, for example `"C:\\Users\\you\\AppData\\Local\\Programs\\Python\\Python312\\python.exe"`, or use forward slashes.
-   If installed with pipx, use the absolute path of `cloud-architect-mcp` instead (`which cloud-architect-mcp` on Linux/macOS, `where cloud-architect-mcp` on Windows), and configure **no arguments**; it uses the pipx-managed interpreter. In that case replace the `command` and `args` in the following examples and host instructions accordingly.
+   In Windows Command Prompt use `py -c "import sys; print(sys.executable)"`. Use that full path as the MCP command. Also find the absolute path of this checkout's `architect.py` (for example with `pwd` on Linux/macOS or `cd` in Windows Command Prompt). Windows paths in JSON need doubled backslashes, for example `"C:\\Users\\you\\project\\architect.py"`, or use forward slashes.
 4. Configure the host as described below, trust the local server, and enable its tools. For graphical apps, environment variables exported in a terminal might not reach the application. Start the app with those variables or use its private MCP environment configuration. A typical personal config entry is:
 
    ```json
@@ -110,7 +121,7 @@ The same workflow is available as a **local stdio MCP server** for VS Code with 
      "mcpServers": {
        "cloud-architect": {
          "command": "/absolute/path/to/python3",
-         "args": ["-m", "src.mcp_server"],
+         "args": ["/absolute/path/to/agentic-cloud-architect/architect.py", "mcp"],
          "env": {
            "LLM_MODEL": "your-research-model",
            "LLM_API_KEY": "your-research-key",
@@ -129,12 +140,12 @@ The same workflow is available as a **local stdio MCP server** for VS Code with 
 
 ### Connect each host
 
-- **VS Code / GitHub Copilot:** Select the Copilot session target, open **Chat: Open Customizations → MCP Servers → Add Server**, choose **Command (stdio)**, and enter the Python command and arguments `-m src.mcp_server`. Choose a personal destination. Alternatively add the entry above to `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`); the Copilot format also supports `"type": "stdio"` and `"tools": ["*"]`. The workspace `.mcp.json` is shareable, so never put credentials there. Use [VS Code's MCP guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers) if the UI differs.
+- **VS Code / GitHub Copilot:** Select the Copilot session target, open **Chat: Open Customizations → MCP Servers → Add Server**, choose **Command (stdio)**, and enter the Python command followed by the absolute path to `architect.py` and `mcp`. Choose a personal destination. Alternatively add the entry above to `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`); the Copilot format also supports `"type": "stdio"` and `"tools": ["*"]`. The workspace `.mcp.json` is shareable, so never put credentials there. Use [VS Code's MCP guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers) if the UI differs.
 - **Google Antigravity:** In the IDE agent panel select **… → MCP Servers → Manage MCP Servers → View raw config** and merge the entry above into the personal `~/.gemini/config/mcp_config.json`, or use a workspace `.agents/mcp_config.json` without credentials. The app also exposes MCP management under **Customizations → Installed**. Add `"timeoutSeconds": 600` to the server entry if long-running architecture calls time out. See [Antigravity MCP documentation](https://antigravity.google/docs/mcp/).
 - **Claude Code:** From a terminal where the model variables are set, register the server in user scope, substituting the interpreter path (quote paths with spaces):
 
   ```sh
-  claude mcp add --scope user --transport stdio cloud-architect -- /absolute/path/to/python3 -m src.mcp_server
+  claude mcp add --scope user --transport stdio cloud-architect -- /absolute/path/to/python3 /absolute/path/to/agentic-cloud-architect/architect.py mcp
   claude mcp list
   ```
 
@@ -157,7 +168,7 @@ Remove only the `cloud-architect` MCP entry from the same personal or workspace 
 ## Reference updates
 
 ```sh
-python -m src.cli update-references
+python architect.py update-references
 ```
 
 The updater fetches official AWS, Azure and Google Cloud framework and service catalog pages, writing attributed YAML-frontmatter Markdown **indexes** with page headings and links to `references/generated/`. The same update runs during each evaluation, so a failed update is reported rather than silently using stale information. These are entry-point indexes, not complete framework documentation or a comprehensive service inventory. Follow their official links for the full guidance, licensing and current details; the model sees the indexes, not the entire sites.
@@ -167,9 +178,9 @@ The updater fetches official AWS, Azure and Google Cloud framework and service c
 These are separate, on-demand CLI commands; neither needs LLM credentials, and neither changes the architecture workflow or its existing pricing lookup. They fetch **public billing catalog** entries from the provider APIs, not a complete list of all cloud products or region availability:
 
 ```sh
-python -m src.cli fetch-services --provider aws
-python -m src.cli fetch-services --provider azure
-python -m src.cli fetch-services --provider gcp
+python architect.py fetch-services --provider aws
+python architect.py fetch-services --provider azure
+python architect.py fetch-services --provider gcp
 ```
 
 AWS uses [DescribeServices](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_pricing_DescribeServices.html) and returns price-list service codes and supported attribute names. GCP uses [Cloud Billing Catalog list services](https://cloud.google.com/billing/docs/reference/rest/v1/services/list) and returns service IDs and display names. Azure has no separate service-list endpoint in its Retail Prices API: its list is deduplicated from **all pages of retail price meters**, and can take a very long time and consume considerable bandwidth. These billing catalogs may omit non-billable products or offerings not exposed by the APIs. A service's presence does not establish availability in a particular region.
@@ -177,9 +188,9 @@ AWS uses [DescribeServices](https://docs.aws.amazon.com/aws-cost-management/late
 Use the returned identifier/name and an exact region code to fetch prices for one service:
 
 ```sh
-python -m src.cli fetch-prices --provider aws --service AmazonEC2 --region us-east-1
-python -m src.cli fetch-prices --provider azure --service "Virtual Machines" --region eastus
-python -m src.cli fetch-prices --provider gcp --service "Compute Engine" --region us-central1
+python architect.py fetch-prices --provider aws --service AmazonEC2 --region us-east-1
+python architect.py fetch-prices --provider azure --service "Virtual Machines" --region eastus
+python architect.py fetch-prices --provider gcp --service "Compute Engine" --region us-central1
 ```
 
 The AWS argument is a Price List `ServiceCode`; Azure requires the exact retail `serviceName` and ARM region name; GCP accepts a catalog display name or `services/...` ID. For GCP, region filtering uses the SKU's explicit `serviceRegions`: global, multi-region, or otherwise indirectly applicable SKUs may be excluded. AWS filtering uses the `regionCode` attribute and likewise can exclude products without that attribute. Empty results are reported as an error. For GCP's service-ID disambiguation, use the ID returned by `fetch-services`.
@@ -198,22 +209,22 @@ From the project root:
 
 ```sh
 # Ubuntu, Red Hat and macOS
-python3 -m pip install --user -e ".[test]"
+python3 architect.py install --test
 dot -V
-python3 -m pytest -q
+python3 architect.py test
 ```
 
 ```bat
 :: Windows Command Prompt
-py -m pip install --user -e ".[test]"
+py architect.py install --test
 dot -V
-py -m pytest -q
+py architect.py test
 ```
 
-If pip rejects user installation, use an organization-managed Python environment; the pipx alternative above installs the app, while tests also need the `test` extra. The PNG test is skipped when `dot` is unavailable; installing Graphviz and verifying `dot -V` ensures it runs. The tests exercise filesystem paths with spaces, Unicode requirements, CLI startup, web workflow and catalog lookups. Model and pricing integrations are mocked; a successful test suite does not validate real credentials or live cloud/model APIs.
+If you already installed without `--test`, run `architect.py uninstall` before reinstalling with `--test`; use the platform's Python command for both. The PNG test is skipped when `dot` is unavailable; installing Graphviz and verifying `dot -V` ensures it runs. The tests exercise filesystem paths with spaces, Unicode requirements, CLI startup, web workflow and catalog lookups. Model and pricing integrations are mocked; a successful test suite does not validate real credentials or live cloud/model APIs.
 
 The GitHub Actions workflow runs the suite on GitHub-hosted Ubuntu, Windows and macOS runners with Python 3.11 and 3.12, plus a Red Hat UBI 10 container with its system Python. UBI is RHEL-derived but is not a full RHEL host installation. The workflow checks Graphviz before the suite, so the real PNG test cannot silently pass by skipping it. GitHub's `-latest` images are its current stable images, not necessarily the newest OS releases. Check the Actions results for the platforms actually tested; adding the workflow alone does not certify them.
 
 ## Uninstall
 
-Run `python -m pip uninstall agentic-cloud-architect` (or `pipx uninstall agentic-cloud-architect` if installed with pipx). If desired, manually remove the project directory and individual generated run folders under your selected output parent. Delete only data you no longer need. Graphviz, Terraform, cloud SDK credentials, and other independently installed prerequisites are not removed automatically.
+Run `python3 architect.py uninstall` on Linux/macOS or `py architect.py uninstall` in Windows Command Prompt. This removes only the recognized `.architect-deps/` directory; it refuses to remove an unrecognized directory or symlink. If you previously used the old editable pip or pipx installation, remove that separately using its original package manager. If desired, manually remove the project directory and individual generated run folders under your selected output parent. Delete only data you no longer need. Graphviz, Terraform, cloud SDK credentials, and other independently installed prerequisites are not removed automatically.
