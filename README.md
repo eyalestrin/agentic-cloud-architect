@@ -1,6 +1,6 @@
 # Agentic Cloud Architect
 
-A local, requirements-first assistant with a VS Code webview and MCP integration. It compares AWS, Azure and Google Cloud on six common pillars, asks for provider approval, designs the selected architecture, looks up list-price candidates, and asks a second model to challenge the result. Terraform generation is optional and requires a separate affirmative action.
+A local, requirements-first assistant with a VS Code webview and MCP integration. It orchestrates provider-specific analysis and evidence tasks, compares AWS, Azure and Google Cloud on six common pillars, and uses a second model to challenge the comparison before provider approval and the selected design afterward. Terraform generation is optional and requires a separate affirmative action.
 
 **Quick Start:** See [QUICKSTART.md](./QUICKSTART.md) for the fastest way to get started with the VS Code webview.
 
@@ -18,7 +18,7 @@ Choose your approach:
 - Graphviz `dot` on PATH for PNG rendering. Install it using the commands below, reopen the terminal if needed, and run `dot -V`. Installing OS packages may require administrator privileges and configured package repositories.
 - Internet access to the three cloud documentation sites, pricing APIs, and remote model endpoints when used. Local Ollama inference does not require an internet connection once the models are downloaded.
 - MCP endpoint mode needs two OpenAI-compatible chat-completions models supporting JSON-object responses and the appropriate credentials. The VS Code webview uses available VS Code models instead; MCP host mode requires a host that supports model sampling and supplies two distinct reported model IDs. Different IDs do not guarantee independent review.
-- Optional: Terraform CLI on PATH for formatting; the Google Cloud Billing Catalog API and Application Default Credentials for GCP pricing; AWS credentials with `pricing:GetProducts` for AWS Price List API access. Azure retail pricing is publicly accessible. AWS pricing uses the `us-east-1` pricing API endpoint regardless of deployment region.
+- Optional: Terraform CLI on PATH for formatting; the Google Cloud Billing Catalog API and Application Default Credentials for GCP catalog and pricing; AWS credentials with `pricing:DescribeServices`, `pricing:GetProducts`, and `ec2:DescribeRegions` for AWS evidence. Azure retail pricing is publicly accessible. AWS pricing uses the `us-east-1` pricing API endpoint regardless of deployment region. Unavailable evidence is reported rather than silently replaced.
 
 Install Graphviz for the host OS:
 
@@ -124,8 +124,8 @@ Closing the webview stops its local Python server and model bridge. Both listen 
 
    > Use cloud-architect in host model mode. First ask me for my business case, then ask for any missing residency and technology constraints, my output folder, and my preferred research and review models. Show each approval step.
 
-   Give two distinct model preferences available to your host. Research handles requirements, provider comparison, architecture and optional Terraform; the review model critiques the result. These are two workflow roles, not a separate selection for every task. Inspect the `start_architecture` call: `model_source` must be `host`, and both `research_model_hint` and `review_model_hint` must contain your preferences. Confirm data sharing only if you agree, and approve tool and sampling requests only after reviewing them.
-7. Answer the returned questions and explicitly choose the provider. Review the diagram, pricing evidence, critique and reported model IDs before deciding whether to request Terraform. If the host reports the same ID for both roles, the run stops; restart with different preferences or use endpoint mode. Different IDs do not guarantee independent models.
+   Give two distinct model preferences available to your host. Research handles requirements, provider specialists, comparison, architecture and optional Terraform; the review model critiques the comparison and the resulting design. These are two workflow roles, not a separate selection for every task. Inspect the `start_architecture` call: `model_source` must be `host`, and both `research_model_hint` and `review_model_hint` must contain your preferences. Confirm data sharing only if you agree, and approve tool and sampling requests only after reviewing them.
+7. Answer the returned questions, review the comparison, evidence and first critique, and explicitly choose the provider. Review the diagram, pricing evidence, second critique and reported model IDs before deciding whether to request Terraform. If the host reports the same ID for both roles, the run stops; restart with different preferences or use endpoint mode. Different IDs do not guarantee independent models.
 
 The host chooses the actual models; preferences are hints, not guaranteed selections. A compatible sampling-capable host is required. This integration has been tested with mock MCP clients, **not** with a live VS Code/Copilot account, and may not be available in your session. See [host-mode limitations](#use-inside-an-ai-assistant).
 
@@ -285,6 +285,21 @@ These settings last for the current terminal session. In endpoint mode, an OpenA
 
 Open the [VS Code webview](#vs-code-webview-setup), select two models, and enter the business case and constraints or import a previous `requirements.json`. Respond to clarification and provider-approval cards, then review the results before requesting Terraform. Sessions are held in memory and disappear when the view closes; output files remain on the workspace host.
 
+### Orchestration and evidence
+
+The LangGraph orchestrator runs small, sequential tasks, not separate processes or independently hosted agents:
+
+1. The requirements task collects and clarifies the business case; the reference task refreshes official framework and catalog indexes.
+2. AWS, Azure and GCP specialist tasks use the selected research model to propose preliminary services and pricing queries. Separate deterministic service, region and pricing tasks query each provider. These preliminary proposals are not approved architecture designs.
+3. The research model compares providers using the same requirement-based pillar weights. The selected review model independently challenges the comparison and preliminary services. Inspect that critique, model IDs, and evidence before confirming a provider.
+4. The research model designs only the approved provider; separate diagram and pricing tasks run, followed by a second challenge from the review model. Terraform uses the research model for the approved provider only after a separate explicit request. Generated Terraform is never applied or initialized automatically.
+
+The webview's model-list task queries the models available to VS Code extensions. MCP host mode instead uses model preferences supplied to the host; it cannot enumerate the host's available models. The host chooses actual models and must report distinct IDs.
+
+Each assessment uses **targeted, bounded** lookups for at most five preliminary pricing queries per provider, rather than downloading complete provider catalogs. AWS service evidence uses Price List service codes and EC2 region data; Azure uses Retail Prices; GCP uses Billing Catalog services and SKUs. AWS and GCP service matching scans at most 1,000 catalog entries, and Azure/GCP region checks examine at most 100 meters or SKUs per query/service. These are incomplete billing/EC2 observations, not complete lists or proof that a service is available in a region. Empty matches, missing credentials, errors and reference refresh failures are reported in the evidence; the workflow continues with qualified conclusions and never uses stale reference indexes after a failed refresh. The selected design's component prices are looked up separately. For full available billing catalog exports, use [Fetch service catalogs and prices](#fetch-service-catalogs-and-prices).
+
+Additional model and API calls can increase runtime, model charges, and cloud API usage. The proposed service identifiers and regions are sent to the corresponding provider APIs; requirements and collected evidence are sent to the selected models. Review provider permissions, quotas, data-sharing policies, and costs before running.
+
 ### Protecting generated results
 
 The repository's `.gitignore` excludes timestamped run folders created directly in the repository root. For other output locations, set **Output parent directory** to a folder outside the repository; nested output folders are not covered by this rule. The default output parent is `~/agentic-cloud-architect`, which may itself be your repository.
@@ -387,7 +402,7 @@ Remove only the `cloud-architect` MCP entry from the same personal or workspace 
 python3 architect.py update-references
 ```
 
-The updater fetches official AWS, Azure and Google Cloud framework and service catalog pages, writing attributed YAML-frontmatter Markdown **indexes** with page headings and links to `references/generated/`. The same update runs during each evaluation, so a failed update is reported rather than silently using stale information. These are entry-point indexes, not complete framework documentation or a comprehensive service inventory. Follow their official links for the full guidance, licensing and current details; the model sees the indexes, not the entire sites.
+The updater fetches official AWS, Azure and Google Cloud framework and service catalog pages, writing attributed YAML-frontmatter Markdown **indexes** with page headings and links to `references/generated/`. The same update runs during each evaluation; a failed update is reported and the assessment continues without reference indexes rather than silently using stale information. The standalone command reports the failure and exits. These are entry-point indexes, not complete framework documentation or a comprehensive service inventory. Follow their official links for the full guidance, licensing and current details; the model sees the indexes, not the entire sites.
 
 Reference downloads retry transient connection failures up to three total attempts, with 1- and 2-second pauses. If they still fail, the error identifies the source and URL. HTTP error responses are reported without retries.
 
@@ -427,7 +442,7 @@ An error such as `ConnectError: [Errno 104] Connection reset by peer` can occur 
 python3 architect.py update-references
 ```
 
-On Windows Command Prompt use `py architect.py update-references`. This updates the local indexes and reports any failed source; it does not test model access. After resolving the connection issue, start a new assessment in the webview. A failed refresh does not fall back to stale indexes. Connection resets can also originate elsewhere; if the message does not identify a reference, inspect the full error and the operation that failed.
+On Windows Command Prompt use `py architect.py update-references`. This updates the local indexes and reports any failed source; it does not test model access. After resolving the connection issue, start a new assessment in the webview to refresh its evidence. A failed refresh does not fall back to stale indexes. Connection resets can also originate elsewhere; if the message does not identify a reference, inspect the full error and the operation that failed.
 
 ### VS Code webview won't start
 

@@ -42,12 +42,14 @@ If the command is missing, search for `Cloud Architect` in the Command Palette a
    - Availability, RTO, and RPO requirements
 3. **Click "Start assessment"**
 4. **Answer clarification questions** if the agent needs more details
-5. **Review the provider comparison** and select your preferred cloud provider
+5. **Review the provider comparison, evidence, and independent critique** and select your preferred cloud provider
 6. **Review the architecture design** including:
    - Recommended services and architecture diagram
    - Pricing estimates
    - Security and compliance review
 7. **Optionally generate Terraform** - Request Terraform drafts (review before applying!)
+
+The orchestrator uses the research model for provider specialists and the review model to challenge both the comparison and the selected design. Provider catalog, region and pricing checks are targeted and may be incomplete or unavailable; inspect their reported limitations. See [Orchestration and evidence](./README.md#orchestration-and-evidence).
 
 ### Output
 

@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 from langgraph.checkpoint.memory import MemorySaver
@@ -6,8 +7,9 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from . import llm, references
-from .state import ArchitectureRequest, Design, Discovery, Evaluation, Question, Review, TerraformFiles, WorkflowState
+from .state import ArchitectureRequest, Design, Discovery, Evaluation, Provider, ProviderOpinion, Question, Review, TerraformFiles, WorkflowState
 from .tools.diagram_tool import render_diagram
+from .tools import evidence
 from .tools.pricing import candidates
 from .tools.terraform_tool import write_terraform
 
@@ -48,16 +50,77 @@ def clarify(state: WorkflowState) -> dict:
 
 
 def refresh_references(_state: WorkflowState) -> dict:
-    references.refresh()
-    return {}
+    try:
+        references.refresh()
+        return {"official_sources": references.context(), "reference_status": "Official indexes refreshed."}
+    except (RuntimeError, OSError) as exc:
+        return {"official_sources": {}, "reference_status": f"Reference refresh failed: {type(exc).__name__}: {exc}. No stale indexes used."}
+
+
+def collect_services(provider: Provider) -> Callable[[WorkflowState], dict]:
+    def run(state: WorkflowState) -> dict:
+        opinion = ProviderOpinion.model_validate(state[f"{provider.lower()}_opinion"])
+        return {f"{provider.lower()}_services": evidence.services(provider, opinion.services)}
+    return run
+
+
+def collect_regions(provider: Provider) -> Callable[[WorkflowState], dict]:
+    def run(state: WorkflowState) -> dict:
+        opinion = ProviderOpinion.model_validate(state[f"{provider.lower()}_opinion"])
+        return {f"{provider.lower()}_regions": evidence.regions(provider, opinion.services)}
+    return run
+
+
+def specialist(provider: Provider) -> Callable[[WorkflowState], dict]:
+    def run(state: WorkflowState) -> dict:
+        key = provider.lower()
+        opinion = llm.ask("specialist", {
+            "provider": provider, "request": state["request"], "discovery": state["discovery"],
+            "answers": state.get("answers", {}), "official_sources": state["official_sources"],
+            "reference_status": state["reference_status"],
+        }, ProviderOpinion)
+        return {f"{key}_opinion": opinion.model_dump()}
+    return run
+
+
+def collect_prices(provider: Provider) -> Callable[[WorkflowState], dict]:
+    def run(state: WorkflowState) -> dict:
+        key = provider.lower()
+        opinion = ProviderOpinion.model_validate(state[f"{key}_opinion"])
+        prices = [candidates(provider, item) for item in opinion.services]
+        if not prices:
+            prices = [{"status": "No preliminary pricing queries were proposed; pricing evidence unavailable.",
+                       "candidates": []}]
+        return {f"{key}_prices": prices}
+    return run
+
+
+def provider_evidence(state: WorkflowState) -> dict:
+    return {provider: {
+        "services": state[f"{provider.lower()}_services"],
+        "regions": state[f"{provider.lower()}_regions"],
+        "opinion": state[f"{provider.lower()}_opinion"],
+        "pricing": state[f"{provider.lower()}_prices"],
+    } for provider in ("AWS", "Azure", "GCP")}
 
 
 def evaluate(state: WorkflowState) -> dict:
     evaluation = llm.ask("evaluation", {
         "request": state["request"], "discovery": state["discovery"], "answers": state.get("answers", {}),
-        "official_sources": references.context(),
+        "official_sources": state["official_sources"], "reference_status": state["reference_status"],
+        "provider_evidence": provider_evidence(state),
     }, Evaluation)
     return {"evaluation": evaluation.model_dump()}
+
+
+def review_comparison(state: WorkflowState) -> dict:
+    assessment = llm.ask("evaluation", {
+        "task": "Independently challenge the provider comparison, preliminary service choices, pricing and evidence before provider approval. Flag unsupported claims, bias and missing evidence.",
+        "requirements": state["request"], "answers": state.get("answers", {}),
+        "evaluation": state["evaluation"], "provider_evidence": provider_evidence(state),
+        "official_sources": state["official_sources"], "reference_status": state["reference_status"],
+    }, Review, secondary=True)
+    return {"comparison_review": assessment.model_dump()}
 
 
 def confirm(state: WorkflowState) -> dict:
@@ -65,6 +128,9 @@ def confirm(state: WorkflowState) -> dict:
     totals = evaluation.totals()
     winners = [provider for provider, score in totals.items() if score == max(totals.values())]
     answer = interrupt({"type": "provider_confirmation", "evaluation": evaluation.model_dump(),
+                        "comparison_review": state["comparison_review"],
+                        "provider_evidence": provider_evidence(state), "reference_status": state["reference_status"],
+                        "research_model": llm.model_name(), "review_model": llm.model_name(True),
                         "totals": totals, "recommended": winners})
     provider = answer.get("provider")
     reason = str(answer.get("reason", "")).strip()
@@ -78,16 +144,23 @@ def confirm(state: WorkflowState) -> dict:
 def design(state: WorkflowState) -> dict:
     payload = {"requirements": state["request"], "answers": state.get("answers", {}),
                "evaluation": state["evaluation"], "approved_provider": state["provider"],
-               "official_sources": references.context()}
-    last_error = ""
-    for _ in range(3):
-        try:
-            architecture = llm.ask("design", {**payload, "previous_diagram_error": last_error}, Design)
-            path = render_diagram(state["provider"], architecture, Path(state["output_dir"]))
-            return {"design": architecture.model_dump(), "diagram": str(path)}
-        except (ValueError, ImportError, AttributeError) as exc:
-            last_error = f"{type(exc).__name__}: {exc}"
-    raise RuntimeError(f"Unable to render a valid diagram after three attempts: {last_error}")
+               "official_sources": state["official_sources"], "reference_status": state["reference_status"],
+               "provider_evidence": provider_evidence(state)[state["provider"]],
+               "comparison_review": state["comparison_review"]}
+    architecture = llm.ask("design", {**payload, "previous_diagram_error": state.get("diagram_error", "")}, Design)
+    return {"design": architecture.model_dump()}
+
+
+def diagram(state: WorkflowState) -> dict:
+    try:
+        path = render_diagram(state["provider"], Design.model_validate(state["design"]), Path(state["output_dir"]))
+        return {"diagram": str(path), "diagram_error": ""}
+    except (ValueError, ImportError, AttributeError) as exc:
+        attempts = state.get("diagram_attempts", 0) + 1
+        error = f"{type(exc).__name__}: {exc}"
+        if attempts >= 3:
+            raise RuntimeError(f"Unable to render a valid diagram after three attempts: {error}") from exc
+        return {"diagram_error": error, "diagram_attempts": attempts}
 
 
 def price(state: WorkflowState) -> dict:
@@ -101,13 +174,17 @@ def review(state: WorkflowState) -> dict:
         "task": "Independently critically review the evaluation and design against the same constraints. Identify unsupported claims, pricing and residency gaps, biases and alternatives; do not blindly endorse.",
         "requirements": state["request"], "answers": state.get("answers", {}),
         "evaluation": state["evaluation"], "provider": state["provider"], "design": state["design"],
-        "pricing_evidence": costs, "official_sources": references.context(),
+        "pricing_evidence": costs, "official_sources": state["official_sources"],
+        "reference_status": state["reference_status"], "provider_evidence": provider_evidence(state),
+        "comparison_review": state["comparison_review"],
     }, Review, secondary=True)
     result = {
         "requirements": state["request"], "answers": state.get("answers", {}),
         "evaluation": state["evaluation"], "totals": Evaluation.model_validate(state["evaluation"]).totals(),
         "provider": state["provider"], "override_reason": state.get("override_reason", ""),
         "design": state["design"], "costs": costs, "review": assessment.model_dump(),
+        "provider_evidence": provider_evidence(state), "reference_status": state["reference_status"],
+        "comparison_review": state["comparison_review"],
         "research_model": llm.model_name(), "review_model": llm.model_name(True),
     }
     save_json(Path(state["output_dir"]) / "result.json", result)
@@ -116,21 +193,28 @@ def review(state: WorkflowState) -> dict:
 
 def build_graph():
     graph = StateGraph(WorkflowState)
-    for name, function in (("extract_requirements", extract), ("clarify_constraints", clarify),
-                           ("refresh_references", refresh_references), ("evaluate_waf", evaluate),
-                           ("confirm_provider", confirm), ("design_architecture", design),
-                           ("price_architecture", price), ("independent_review", review)):
+    tasks = [("extract_requirements", extract), ("clarify_constraints", clarify),
+             ("refresh_references", refresh_references)]
+    providers: tuple[Provider, ...] = ("AWS", "Azure", "GCP")
+    for provider in providers:
+        tasks.extend([(f"{provider.lower()}_specialist", specialist(provider)),
+                      (f"{provider.lower()}_services", collect_services(provider)),
+                      (f"{provider.lower()}_regions", collect_regions(provider)),
+                      (f"{provider.lower()}_pricing", collect_prices(provider))])
+    tasks.extend([("evaluate_waf", evaluate), ("review_comparison", review_comparison),
+                  ("confirm_provider", confirm), ("design_architecture", design), ("render_diagram", diagram),
+                  ("price_architecture", price), ("independent_review", review)])
+    for name, function in tasks:
         graph.add_node(name, function)
-    graph.add_edge(START, "extract_requirements")
-    graph.add_edge("extract_requirements", "clarify_constraints")
-    graph.add_edge("clarify_constraints", "refresh_references")
-    graph.add_edge("refresh_references", "evaluate_waf")
-    graph.add_edge("evaluate_waf", "confirm_provider")
-    graph.add_edge("confirm_provider", "design_architecture")
-    graph.add_edge("design_architecture", "price_architecture")
-    graph.add_edge("price_architecture", "independent_review")
-    graph.add_edge("independent_review", END)
-    return graph.compile(checkpointer=MemorySaver())
+    graph.add_edge(START, tasks[0][0])
+    for (previous, _), (following, _) in zip(tasks, tasks[1:]):
+        if previous != "render_diagram":
+            graph.add_edge(previous, following)
+    graph.add_conditional_edges("render_diagram",
+                                lambda state: "design_architecture" if state.get("diagram_error") else "price_architecture",
+                                ["design_architecture", "price_architecture"])
+    graph.add_edge(tasks[-1][0], END)
+    return graph.compile(checkpointer=MemorySaver()).with_config({"recursion_limit": 50})
 
 
 def generate_terraform(state: dict) -> dict:
@@ -139,7 +223,8 @@ def generate_terraform(state: dict) -> dict:
     error = ""
     for _ in range(3):
         try:
-            files = llm.ask("terraform", {"requirements": state["request"], "answers": state.get("answers", {}),
+            files = llm.ask("terraform", {"task": f"Act as the {state['provider']} Terraform specialist. Generate a draft only for the approved provider.",
+                                          "requirements": state["request"], "answers": state.get("answers", {}),
                                           "design": state["design"], "provider": state["provider"],
                                           "independent_review": state["review"], "previous_error": error}, TerraformFiles)
             return write_terraform(files, Path(state["output_dir"]))

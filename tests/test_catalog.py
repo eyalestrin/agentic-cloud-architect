@@ -10,6 +10,71 @@ from google.cloud import billing_v1
 from src.tools import catalog
 
 
+def test_targeted_azure_evidence_reports_bounded_regions(monkeypatch):
+    from src.state import PriceRequest
+    from src.tools import evidence
+
+    calls = []
+    def items(service="", region=""):
+        calls.append((service, region))
+        yield {"serviceId": "id", "serviceName": service, "armRegionName": region or "eastus"}
+
+    monkeypatch.setattr(catalog, "azure_items", items)
+    queries = [PriceRequest(service="Virtual Machines", pricing_search="Virtual Machines",
+                           region="eastus", quantity=10, unit="hours", pricing_explanation="assumed")]
+    services = evidence.services("Azure", queries)
+    regions = evidence.regions("Azure", queries)
+    assert services["items"] == [{"id": "id", "name": "Virtual Machines"}]
+    assert regions["items"] == ["eastus"]
+    assert services["not_observed"] == [] and regions["not_observed"] == []
+    assert services["partial"] and regions["partial"]
+    assert services["retrieved_at"] and regions["source"]
+    assert calls == [("Virtual Machines", ""), ("Virtual Machines", "eastus")]
+
+
+def test_evidence_reports_credential_failure_and_empty_queries(monkeypatch):
+    from botocore.exceptions import NoCredentialsError
+    from src.state import PriceRequest
+    from src.tools import evidence
+
+    def fail(*args, **kwargs):
+        raise NoCredentialsError()
+
+    monkeypatch.setattr(catalog, "services", fail)
+    query = PriceRequest(service="EC2", pricing_search="AmazonEC2", region="us-east-1",
+                         quantity=10, unit="hours", pricing_explanation="assumed")
+    result = evidence.services("AWS", [query])
+    assert "NoCredentialsError" in result["error"]
+    assert result["partial"] and not result["items"]
+    assert "nothing was checked" in evidence.services("AWS", [])["note"]
+
+
+def test_targeted_aws_and_gcp_region_and_service_evidence(monkeypatch):
+    from src.state import PriceRequest
+    from src.tools import evidence
+
+    aws_query = PriceRequest(service="EC2", pricing_search="AmazonEC2", region="us-east-1",
+                             quantity=1, unit="hours", pricing_explanation="assumed")
+    gcp_query = PriceRequest(service="Compute Engine", pricing_search="Compute Engine", region="us-central1",
+                             quantity=1, unit="hours", pricing_explanation="assumed")
+    def services(provider):
+        yield from ([{"id": "AmazonEC2"}, {"id": "other"}] if provider == "aws" else
+                    [{"id": "services/compute", "name": "Compute Engine"}, {"id": "other", "name": "Other"}])
+    monkeypatch.setattr(catalog, "services", services)
+    monkeypatch.setattr(evidence.boto3, "client", lambda *args, **kwargs: SimpleNamespace(
+        describe_regions=lambda **kwargs: {"Regions": [{"RegionName": "us-east-1", "OptInStatus": "opt-in-not-required"},
+                                                        {"RegionName": "other"}]}))
+    monkeypatch.setattr(evidence.billing_v1, "CloudCatalogClient", lambda: SimpleNamespace(
+        list_services=lambda **kwargs: iter([SimpleNamespace(display_name="Compute Engine", name="services/compute")]),
+        list_skus=lambda **kwargs: iter([SimpleNamespace(service_regions=["us-central1", "other"])])))
+    assert evidence.services("AWS", [aws_query])["items"] == [{"id": "AmazonEC2"}]
+    assert evidence.regions("AWS", [aws_query])["items"][0]["id"] == "us-east-1"
+    assert evidence.services("GCP", [gcp_query])["items"][0]["name"] == "Compute Engine"
+    assert evidence.regions("GCP", [gcp_query])["items"] == ["us-central1"]
+    missing = gcp_query.model_copy(update={"region": "not-observed"})
+    assert evidence.regions("GCP", [missing])["not_observed"] == ["not-observed"]
+
+
 def test_catalog_cli_still_exports_without_model_configuration(tmp_path, monkeypatch, capsys):
     from src import cli
 

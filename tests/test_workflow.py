@@ -12,7 +12,7 @@ from langgraph.types import Command
 
 from src import agent
 from src.sessions import new_session, valid_thread_id
-from src.state import ArchitectureRequest, Design, Discovery, Evaluation, Review, PILLARS
+from src.state import ArchitectureRequest, Design, Discovery, Evaluation, ProviderOpinion, Review, PILLARS
 
 
 def test_reference_refresh_retries_connection_resets(tmp_path, monkeypatch):
@@ -91,6 +91,8 @@ def mock_integrations(monkeypatch):
                              technology_style_specified=False, questions=[])
         if schema is Evaluation:
             return evaluation()
+        if schema is ProviderOpinion:
+            return ProviderOpinion(summary="Preliminary", assumptions=[], limitations=[], sources=[], services=[])
         if schema is Design:
             return Design.model_validate({
                 "summary": "Architecture", "framework_assessment": "Assessment", "sources": [],
@@ -108,6 +110,8 @@ def mock_integrations(monkeypatch):
     monkeypatch.setattr(agent.llm, "configuration", lambda secondary=False: ("local", "review" if secondary else "research", "key"))
     monkeypatch.setattr(agent.references, "refresh", lambda: None)
     monkeypatch.setattr(agent.references, "context", lambda: {})
+    monkeypatch.setattr(agent.evidence, "services", lambda provider, queries: {"items": [], "error": None})
+    monkeypatch.setattr(agent.evidence, "regions", lambda provider, queries: {"items": [], "error": None})
     monkeypatch.setattr(agent, "render_diagram", lambda provider, design, output: output / "architecture.png")
     monkeypatch.setattr(agent, "candidates", lambda provider, component: {"status": "unavailable"})
 
@@ -125,6 +129,8 @@ def test_workflow_pauses_and_persists_requirements(tmp_path, monkeypatch):
     events = list(graph.stream(Command(resume={"residency": "EU", "technology_style": "creative"}), config, stream_mode="updates"))
     gate = events[-1]["__interrupt__"][0].value
     assert gate["recommended"] == ["AWS"]
+    assert gate["comparison_review"]["findings"]
+    assert set(gate["provider_evidence"]) == {"AWS", "Azure", "GCP"}
     list(graph.stream(Command(resume={"provider": "Azure", "reason": "Existing expertise"}), config, stream_mode="updates"))
     result = graph.get_state(config).values
     assert result["provider"] == "Azure"
@@ -132,6 +138,68 @@ def test_workflow_pauses_and_persists_requirements(tmp_path, monkeypatch):
     stored = json.loads((tmp_path / next(tmp_path.iterdir()).name / "requirements.json").read_text())
     assert stored["clarifications"]["residency"] == "EU"
     assert (tmp_path / next(tmp_path.iterdir()).name / "result.json").exists()
+
+
+def test_missing_evidence_and_provider_pricing_reach_both_reviews(tmp_path, monkeypatch):
+    mock_integrations(monkeypatch)
+    original_ask = agent.llm.ask
+    calls = []
+
+    def fake_ask(skill, data, schema, secondary=False):
+        calls.append((schema, data, secondary))
+        if schema is ProviderOpinion:
+            return ProviderOpinion.model_validate({
+                "summary": data["provider"], "assumptions": [], "limitations": [], "sources": [],
+                "services": [{"service": "compute", "region": "region", "quantity": 1, "unit": "hours",
+                              "pricing_search": data["provider"], "pricing_explanation": "assumption"}],
+            })
+        return original_ask(skill, data, schema, secondary=secondary)
+
+    def fail_refresh():
+        raise RuntimeError("Reference source unavailable")
+
+    priced = []
+    monkeypatch.setattr(agent.llm, "ask", fake_ask)
+    monkeypatch.setattr(agent.references, "refresh", fail_refresh)
+    monkeypatch.setattr(agent.evidence, "services", lambda provider, queries: {
+        "items": [], "error": f"{provider} service data unavailable", "partial": True})
+    monkeypatch.setattr(agent, "candidates", lambda provider, item: priced.append(provider) or {"status": "unavailable"})
+    thread_id, state = new_session(ArchitectureRequest(business_problem="Run a resilient retail application", output_directory=str(tmp_path)))
+    graph = agent.build_graph()
+    config = {"configurable": {"thread_id": thread_id}}
+    list(graph.stream(state, config, stream_mode="updates"))
+    events = list(graph.stream(Command(resume={"residency": "EU", "technology_style": "conventional"}), config, stream_mode="updates"))
+    gate = events[-1]["__interrupt__"][0].value
+    assert priced == ["AWS", "Azure", "GCP"]
+    assert "Reference source unavailable" in gate["reference_status"]
+    assert gate["provider_evidence"]["AWS"]["services"]["error"]
+    assert gate["research_model"] == "research" and gate["review_model"] == "review"
+    comparison = next(data for schema, data, secondary in calls if schema is Review and secondary)
+    assert comparison["official_sources"] == {}
+    assert comparison["provider_evidence"]["GCP"]["pricing"][0]["status"] == "unavailable"
+    list(graph.stream(Command(resume={"provider": "AWS"}), config, stream_mode="updates"))
+    reviews = [data for schema, data, secondary in calls if schema is Review and secondary]
+    assert len(reviews) == 2 and reviews[1]["comparison_review"] == gate["comparison_review"]
+    assert graph.get_state(config).values["review"]["findings"]
+
+
+def test_diagram_retries_preserve_provider_approval(tmp_path, monkeypatch):
+    mock_integrations(monkeypatch)
+    attempts = []
+    def render(provider, design, output):
+        attempts.append(provider)
+        if len(attempts) < 3:
+            raise ValueError("invalid icon")
+        return output / "architecture.png"
+    monkeypatch.setattr(agent, "render_diagram", render)
+    thread_id, state = new_session(ArchitectureRequest(business_problem="Run a resilient retail application", output_directory=str(tmp_path)))
+    graph = agent.build_graph()
+    config = {"configurable": {"thread_id": thread_id}}
+    list(graph.stream(state, config, stream_mode="updates"))
+    list(graph.stream(Command(resume={"residency": "EU", "technology_style": "conventional"}), config, stream_mode="updates"))
+    list(graph.stream(Command(resume={"provider": "AWS"}), config, stream_mode="updates"))
+    assert attempts == ["AWS", "AWS", "AWS"]
+    assert graph.get_state(config).values["review"]["findings"]
 
 
 def test_web_sse_pause_resume_and_provider_gate(tmp_path, monkeypatch):
@@ -160,7 +228,9 @@ def test_web_sse_pause_resume_and_provider_gate(tmp_path, monkeypatch):
     response = client.post(f"/api/sessions/{thread_id}/clarify",
                            json={"thread_id": thread_id, "answers": {"residency": "EU", "technology_style": "creative"}})
     assert response.status_code == 200
-    assert "event: provider_confirmation" in client.get(stream_url).text
+    gate = client.get(stream_url).text
+    assert "event: provider_confirmation" in gate
+    assert '"comparison_review"' in gate and '"provider_evidence"' in gate
     assert client.post(f"/api/sessions/{thread_id}/provider", json={"provider": "Azure"}).status_code == 400
     assert client.post(f"/api/sessions/{thread_id}/provider", json={"provider": "AWS"}).status_code == 200
     response = client.get(stream_url)
@@ -226,7 +296,7 @@ def test_web_vscode_models_follow_session_through_gates(tmp_path, monkeypatch):
     assert "event: result" in result
     assert '"research_model": "vendor/research"' in result
     assert '"review_model": "vendor/review"' in result
-    assert observed == ["vendor/research", "vendor/research", "vendor/research", "vendor/review"]
+    assert observed == ["vendor/research"] * 5 + ["vendor/review", "vendor/research", "vendor/review"]
     assert client.post(f"/api/sessions/{thread_id}/terraform").json()["status"] == "vendor/research"
     assert llm._backend.get() is None
 
@@ -408,6 +478,8 @@ architect.activate()
 from src import agent, mcp_server
 agent.references.refresh = lambda: None
 agent.references.context = lambda: {}
+agent.evidence.services = lambda provider, queries: {"items": [], "error": None}
+agent.evidence.regions = lambda provider, queries: {"items": [], "error": None}
 agent.render_diagram = lambda provider, design, output: output / "architecture.png"
 pricing_calls = []
 def candidates(provider, component):
@@ -429,6 +501,8 @@ mcp_server.main()
                              technology_style_specified=False, questions=[]).model_dump()
         elif '"title": "Evaluation"' in params.system_prompt:
             data = evaluation().model_dump()
+        elif '"title": "ProviderOpinion"' in params.system_prompt:
+            data = ProviderOpinion(summary="Preliminary", assumptions=[], limitations=[], sources=[], services=[]).model_dump()
         elif '"title": "Design"' in params.system_prompt:
             data = {
                 "summary": "Architecture", "framework_assessment": "Assessment", "sources": [],
@@ -461,31 +535,31 @@ mcp_server.main()
             response = await client.call_tool("answer_clarifications", {
                 "session_id": session_id, "answers": {"residency": "EU", "technology_style": "creative"},
             })
-            assert not response.is_error, response
-            response = await client.call_tool("confirm_provider", {
-                "session_id": session_id, "provider": "AWS", "user_confirmed": True,
-            })
             if same_model:
                 assert response.is_error
                 assert "research model for review" in response.content[0].text
                 assert not list(tmp_path.glob("*/result.json"))
-            else:
-                assert not response.is_error, response
-                assert response.structured_content["research_model"] == "research-actual"
-                assert response.structured_content["review_model"] == "review-actual"
-                result_file = next(tmp_path.glob("*/result.json"))
-                stored = json.loads(result_file.read_text(encoding="utf-8"))
-                assert stored["research_model"] == "research-actual"
-                assert stored["review_model"] == "review-actual"
-                assert stored["costs"][0]["call"] == 1
-            assert calls == ["research-preference"] * 3 + ["review-preference"]
-            if not same_model:
-                response = await client.call_tool("create_terraform", {
-                    "session_id": session_id, "user_confirmed": True,
-                })
-                assert not response.is_error, response
-                assert response.structured_content["status"] == "HCL parsed"
-                assert calls[-1] == "research-preference"
+                assert calls == ["research-preference"] * 5 + ["review-preference"]
+                return
+            assert not response.is_error, response
+            response = await client.call_tool("confirm_provider", {
+                "session_id": session_id, "provider": "AWS", "user_confirmed": True,
+            })
+            assert not response.is_error, response
+            assert response.structured_content["research_model"] == "research-actual"
+            assert response.structured_content["review_model"] == "review-actual"
+            result_file = next(tmp_path.glob("*/result.json"))
+            stored = json.loads(result_file.read_text(encoding="utf-8"))
+            assert stored["research_model"] == "research-actual"
+            assert stored["review_model"] == "review-actual"
+            assert stored["costs"][0]["call"] == 1
+            assert calls == ["research-preference"] * 5 + ["review-preference", "research-preference", "review-preference"]
+            response = await client.call_tool("create_terraform", {
+                "session_id": session_id, "user_confirmed": True,
+            })
+            assert not response.is_error, response
+            assert response.structured_content["status"] == "HCL parsed"
+            assert calls[-1] == "research-preference"
 
     asyncio.run(verify())
 

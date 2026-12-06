@@ -1,20 +1,22 @@
 """Fetch public list-price candidates; never assert an unverified price."""
 
+from datetime import datetime, timezone
 from decimal import Decimal
 from itertools import islice
 
 import httpx
 
-from ..state import Component, Provider
+from ..state import Component, PriceRequest, Provider
 
 
-def candidates(provider: Provider, component: Component) -> dict:
+def candidates(provider: Provider, component: Component | PriceRequest) -> dict:
     result = {
         "service": component.service,
         "region": component.region,
         "quantity": component.quantity,
         "unit": component.unit,
         "method": component.pricing_explanation,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
         "candidates": [],
         "status": "No matching list prices found; estimate unavailable.",
     }

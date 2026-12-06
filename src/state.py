@@ -105,6 +105,23 @@ class Review(BaseModel):
     limitations: list[str]
 
 
+class PriceRequest(BaseModel):
+    service: str = Field(min_length=1, max_length=200)
+    region: str = Field(min_length=1, max_length=100)
+    quantity: float = Field(ge=0)
+    unit: str = Field(min_length=1, max_length=100)
+    pricing_search: str = Field(min_length=1, max_length=200)
+    pricing_explanation: str = Field(min_length=1, max_length=500)
+
+
+class ProviderOpinion(BaseModel):
+    summary: str
+    assumptions: list[str]
+    limitations: list[str]
+    sources: list[str]
+    services: list[PriceRequest] = Field(max_length=5)
+
+
 class TerraformFiles(BaseModel):
     main_tf: str
     variables_tf: str
@@ -118,10 +135,27 @@ class WorkflowState(TypedDict, total=False):
     discovery: dict
     answers: dict
     evaluation: dict
-    provider: str
+    provider: Provider
     override_reason: str
     design: dict
     costs: list
     review: dict
     diagram: str
     terraform_result: dict
+    official_sources: dict
+    reference_status: str
+    aws_services: dict
+    azure_services: dict
+    gcp_services: dict
+    aws_regions: dict
+    azure_regions: dict
+    gcp_regions: dict
+    aws_opinion: dict
+    azure_opinion: dict
+    gcp_opinion: dict
+    aws_prices: list
+    azure_prices: list
+    gcp_prices: list
+    comparison_review: dict
+    diagram_error: str
+    diagram_attempts: int

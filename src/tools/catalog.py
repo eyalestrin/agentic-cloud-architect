@@ -3,7 +3,7 @@
 import json
 import os
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -15,7 +15,7 @@ Cloud = Literal["aws", "azure", "gcp"]
 AZURE_URL = "https://prices.azure.com/api/retail/prices"
 
 
-def azure_items(service: str = "", region: str = "") -> Iterator[dict[str, Any]]:
+def azure_items(service: str = "", region: str = "") -> Generator[dict[str, Any], None, None]:
     filters = []
     if service:
         filters.append("serviceName eq '" + service.replace("'", "''") + "'")
@@ -40,7 +40,7 @@ def azure_items(service: str = "", region: str = "") -> Iterator[dict[str, Any]]
             params = None
 
 
-def services(provider: Cloud) -> Iterator[dict[str, Any]]:
+def services(provider: Cloud) -> Generator[dict[str, Any], None, None]:
     if provider == "aws":
         import boto3
 

@@ -14,7 +14,7 @@ from mcp.server.mcpserver.context import Context
 from mcp.server.mcpserver.exceptions import ToolError
 
 from . import llm
-from .agent import build_graph, generate_terraform
+from .agent import build_graph, generate_terraform, provider_evidence
 from .host_llm import HostBackend, HostModels
 from .sessions import new_session, valid_thread_id
 from .state import ArchitectureRequest, Evaluation, Provider, WorkflowState
@@ -91,6 +91,8 @@ class ArchitectureSessions:
                     "selected_provider": state["provider"], "override_reason": state.get("override_reason", ""),
                     "evaluation": state["evaluation"], "totals": Evaluation.model_validate(state["evaluation"]).totals(),
                     "design": state["design"], "costs": state["costs"], "review": state["review"],
+                    "comparison_review": state["comparison_review"],
+                    "provider_evidence": provider_evidence(state), "reference_status": state["reference_status"],
                     "research_model": llm.model_name(), "review_model": llm.model_name(True),
                     "diagram": state["diagram"],
                 }

@@ -106,7 +106,7 @@ function renderClarifications(data) {
 
 function renderProvider(data) {
   const gate = makeGate("Review comparison and confirm provider");
-  gate.append(element("pre", JSON.stringify({totals: data.totals, recommended: data.recommended, evaluation: data.evaluation}, null, 2), "whitespace-pre-wrap break-words text-sm"));
+  gate.append(element("pre", JSON.stringify({research_model: data.research_model, review_model: data.review_model, totals: data.totals, recommended: data.recommended, evaluation: data.evaluation, comparison_review: data.comparison_review, reference_status: data.reference_status, provider_evidence: data.provider_evidence}, null, 2), "whitespace-pre-wrap break-words text-sm"));
   const form = document.createElement("form"); form.className = "space-y-3 mt-4";
   const select = document.createElement("select"); select.name = "provider"; select.className = "block bg-slate-800 rounded p-2";
   for (const provider of ["AWS", "Azure", "GCP"]) {
@@ -147,7 +147,7 @@ async function renderResult(data) {
     table.append(tr);
   }
   $("comparison").replaceChildren(element("h3", `Selected: ${data.recommended_provider} | Weighted scores: ${JSON.stringify(data.totals)}`, "font-bold mb-3"), table);
-  $("details").textContent = JSON.stringify({evaluation: data.evaluation, design: data.design, pricing: data.costs, review: data.review}, null, 2);
+  $("details").textContent = JSON.stringify({evaluation: data.evaluation, comparison_review: data.comparison_review, reference_status: data.reference_status, provider_evidence: data.provider_evidence, design: data.design, pricing: data.costs, review: data.review}, null, 2);
   try {
     const url = await artifactUrl(data.diagram_url);
     $("diagram").src = url; $("download").href = url;

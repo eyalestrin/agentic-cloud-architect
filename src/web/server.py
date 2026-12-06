@@ -10,7 +10,7 @@ from langgraph.types import Command
 from sse_starlette.sse import EventSourceResponse
 
 from .. import llm
-from ..agent import build_graph, generate_terraform
+from ..agent import build_graph, generate_terraform, provider_evidence
 from ..sessions import new_session, valid_thread_id
 from ..state import ArchitectureRequest, Evaluation
 from .schemas import ClarificationResponse, ProviderResponse, WebArchitectureRequest
@@ -108,6 +108,9 @@ def stream(thread_id: str):
                     "totals": Evaluation.model_validate(state["evaluation"]).totals(),
                     "evaluation": state["evaluation"], "design": state["design"],
                     "costs": state["costs"], "review": state["review"],
+                    "comparison_review": state["comparison_review"],
+                    "provider_evidence": provider_evidence(state),
+                    "reference_status": state["reference_status"],
                     "research_model": session["backend"].model_name(),
                     "review_model": session["backend"].model_name(True),
                     "diagram_url": f"/api/artifacts/{thread_id}/architecture.png",
