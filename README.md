@@ -300,6 +300,14 @@ Each assessment uses **targeted, bounded** lookups for at most five preliminary 
 
 Additional model and API calls can increase runtime, model charges, and cloud API usage. The proposed service identifiers and regions are sent to the corresponding provider APIs; requirements and collected evidence are sent to the selected models. Review provider permissions, quotas, data-sharing policies, and costs before running.
 
+### Example output: architecture and review
+
+This representative generated diagram shows a conventional WordPress design on AWS: Route 53 directs HTTPS traffic to an Application Load Balancer, which routes to WordPress EC2 instances across two Availability Zones; the instances use a Multi-AZ RDS for MySQL database and supporting storage, secrets, egress and monitoring services.
+
+![Sample generated AWS architecture for WordPress](./docs/images/sample-wordpress-architecture.png)
+
+The workflow uses two AI model roles: a research role that analyzes requirements, compares providers and designs the approved architecture, and a distinct review role that challenges the comparison and preliminary service choices before approval, then critiques the resulting design. The research role revises its comparison in light of the first critique; these are sequential workflow roles, not two separate autonomous processes. In this example, the reviewer calls out ambiguous traffic volume and availability requirements, unverified regional assumptions, and unavailable pricing evidence. Treat the result as a proposal to investigate, not a validated design: review its assumptions and sources, and verify current service availability, security, sizing and costs. Different model IDs do not guarantee independent or correct conclusions.
+
 ### Protecting generated results
 
 The repository's `.gitignore` excludes timestamped run folders created directly in the repository root. For other output locations, set **Output parent directory** to a folder outside the repository; nested output folders are not covered by this rule. The default output parent is `~/agentic-cloud-architect`, which may itself be your repository.

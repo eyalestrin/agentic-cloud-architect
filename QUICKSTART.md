@@ -59,6 +59,8 @@ All artifacts are saved to your chosen output directory:
 - `requirements.json` - Captured requirements
 - `result.json` - Provider comparison, design, pricing evidence, and review
 
+See the main README's [sample architecture and review](./README.md#example-output-architecture-and-review) for an example diagram and guidance on interpreting the two model roles.
+
 Timestamped run folders created at the repository root are ignored by Git. For other locations, prefer an output parent outside the repository. See [Protecting generated results](./README.md#protecting-generated-results) before committing.
 
 ---
