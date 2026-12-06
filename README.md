@@ -37,7 +37,7 @@ sudo apt install graphviz
 dot -V
 ```
 
-Use the full `sudo apt install graphviz` command: `install graphviz` alone is not the package installer. When prompted, enter your Ubuntu user password; characters are not displayed while typing. If the password is rejected, check your keyboard layout and Caps Lock. If you have forgotten it or lack sudo access, contact your system administrator.
+Use the full `sudo apt install graphviz` command: `install` on its own is not the package installer. When prompted, enter your Ubuntu user password; characters are not displayed while typing. If the password is rejected, check your keyboard layout and Caps Lock. If you have forgotten it or lack sudo access, contact your system administrator.
 
 ## Installation
 
@@ -525,8 +525,8 @@ AWS requires credentials with `pricing:DescribeServices` and `pricing:GetProduct
 **Problem:** Error "dot: command not found" or diagram generation fails.
 
 If Ubuntu reports `install: missing destination file operand after 'graphviz'`,
-you ran `install graphviz` instead of the package-manager command. `install` is
-a file-copying utility, not a package installer. Run these commands separately:
+the `install` file-copying utility was invoked instead of the package manager.
+Run these commands separately:
 
 ```sh
 sudo apt update

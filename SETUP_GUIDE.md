@@ -55,9 +55,9 @@ Verify installation:
 dot -V
 ```
 
-On Ubuntu, do not run `install graphviz` by itself: `install` copies files and is
-not the package manager. If you see `install: missing destination file operand after 'graphviz'`,
-use the full `sudo apt install graphviz` command above.
+On Ubuntu, `install` on its own copies files and is not the package manager.
+If you see `install: missing destination file operand after 'graphviz'`, use
+the full `sudo apt install graphviz` command above.
 
 ### 3. Open the VS Code Webview
 

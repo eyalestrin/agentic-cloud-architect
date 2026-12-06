@@ -116,7 +116,7 @@ Install Graphviz:
 
 Verify installation: `dot -V`
 
-On Ubuntu, `install graphviz` alone invokes a file-copying utility, not the
+On Ubuntu, `install` on its own is a file-copying utility, not the
 package manager. For the "missing destination file operand" error, see
 [Graphviz troubleshooting](./README.md#graphviz-not-found).
 
