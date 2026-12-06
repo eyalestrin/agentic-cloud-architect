@@ -84,7 +84,7 @@ Integrate with GitHub Copilot and VS Code—see [IDE host-model quickstart](#ide
 This mode opens the existing workflow inside VS Code and uses the VS Code Language Model API. It does not need `LLM_API_KEY` or an MCP server. It requires VS Code 1.90 or later, a trusted workspace, and at least two distinct models made available to extensions by VS Code. The models available to an extension may differ from the chat picker. VS Code may request model-access consent; account policies, quotas and charges apply.
 
 1. If not already installed, install the project dependencies and Graphviz as described above, in the environment where the workspace runs. Open this project folder in VS Code. For a remote workspace, build and install the extension in the appropriate remote environment.
-2. If `vscode-extension/agentic-cloud-architect-0.1.0.vsix` already exists, skip to step 3. Otherwise, install Node.js 22 or later and run these commands in the VS Code terminal from the project root:
+2. Install Node.js 22 or later and build a fresh VSIX in the VS Code terminal from the project root. VSIX files are not tracked by Git, and an existing file may be stale:
 
    ```sh
    npm ci --prefix vscode-extension
@@ -93,11 +93,11 @@ This mode opens the existing workflow inside VS Code and uses the VS Code Langua
 
    `npm ci` installs build dependencies, and `npm run package` creates the VSIX; neither installs the extension in VS Code.
 
-3. If the extension is not installed, open the Extensions view, select **... → Install from VSIX...**, and choose `vscode-extension/agentic-cloud-architect-0.1.0.vsix`. In a remote workspace, install it on the workspace host when prompted. Reload VS Code if requested.
+3. Open the Extensions view, select **... → Install from VSIX...**, and choose `vscode-extension/agentic-cloud-architect-0.1.1.vsix`. This also updates an older installation. In a remote workspace, install it on the workspace host when prompted. Reload VS Code if requested.
 4. On Windows, or if `python3` is not the interpreter used for installation, set **Cloud Architect: Python** to the absolute path of that non-virtual-environment Python executable in VS Code settings.
 5. Open the Command Palette (`Ctrl+Shift+P` on Windows/Linux, `Cmd+Shift+P` on macOS), run **Cloud Architect: Open with VS Code Models**, and approve VS Code's access request if shown. Select different research and review models in the webview. Review the data-sharing notice before starting.
 
-If the command is missing, check that **Agentic Cloud Architect** is installed and enabled in the Extensions view, including on the remote workspace host if applicable. Install the VSIX as in step 3 if necessary, then run **Developer: Reload Window** and search for **Cloud Architect** again. Check the VS Code version and any installation errors if it still does not appear.
+If the command is missing, search for `Cloud Architect` in the Command Palette and check that **Agentic Cloud Architect** is installed and enabled for the current window, including on the remote workspace host if applicable. Build and install the fresh VSIX as in steps 2–3, then run **Developer: Reload Window**. **Developer: Show Running Extensions** can confirm that the extension activated. The command appears independently of model availability; model access is checked after opening it.
 
 Closing the webview stops its local Python server and model bridge. Both listen only on loopback and use a temporary token; they are not intended to isolate mutually untrusted processes running as the same OS user. Inputs and generated architecture are sent to the selected model providers. Model responses must match the requested JSON schema; invalid responses and unavailable models are reported, not silently replaced. Different model IDs do not guarantee independent review. This integration is tested with mock VS Code model responses, not a live Copilot account.
 
@@ -427,10 +427,11 @@ AWS requires credentials with `pricing:DescribeServices` and `pricing:GetProduct
    npm ci --prefix vscode-extension
    npm run package --prefix vscode-extension
    ```
-   Then open Extensions → **... → Install from VSIX...** → `vscode-extension/agentic-cloud-architect-0.1.0.vsix`
+   Then open Extensions → **... → Install from VSIX...** → `vscode-extension/agentic-cloud-architect-0.1.1.vsix`
 
 3. **Reload VS Code:**
    - Run **Developer: Reload Window** or restart VS Code
+   - Search for `Cloud Architect` in the Command Palette; check **Developer: Show Running Extensions** to confirm the extension activated
 
 4. **Check Python configuration:**
    - On Windows or if `python3` wasn't used for installation, set **Cloud Architect: Python** in VS Code settings to the full Python path

@@ -20,6 +20,14 @@ Module._load = function (name, ...args) {
 const { createBridge, startPython, open } = require("./extension");
 Module._load = originalLoad;
 
+test("open command is contributed and activates the extension", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8"));
+  assert.ok(manifest.activationEvents.includes("onCommand:cloudArchitect.open"));
+  assert.ok(manifest.contributes.commands.some(command =>
+    command.command === "cloudArchitect.open" &&
+    command.title === "Cloud Architect: Open with VS Code Models"));
+});
+
 test("model bridge authenticates, selects the requested model and reports errors", async () => {
   const calls = [];
   const model = {

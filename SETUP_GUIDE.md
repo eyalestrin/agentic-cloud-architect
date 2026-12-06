@@ -273,7 +273,7 @@ python3 architect.py install
 
 ### Issue: Cloud Architect command is missing
 
-**Solution:** Building the VSIX does not install the extension. Install it via **Extensions → ... → Install from VSIX...**, ensure **Agentic Cloud Architect** is enabled on the workspace host, and run **Developer: Reload Window**. See [VS Code webview setup](./README.md#vs-code-webview-setup).
+**Solution:** Build a fresh VSIX and install it via **Extensions → ... → Install from VSIX...**; an existing VSIX may be stale. Ensure **Agentic Cloud Architect** is enabled on the workspace host, search for `Cloud Architect` in the Command Palette, and run **Developer: Reload Window**. Use **Developer: Show Running Extensions** to verify activation. See [VS Code webview setup](./README.md#vs-code-webview-setup).
 
 ### Issue: MCP endpoint model configuration errors
 
