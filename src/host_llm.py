@@ -103,7 +103,7 @@ class HostBackend:
         elif self.models.research_model and model != self.models.research_model:
             raise ToolError("The IDE changed the research model during this session.")
         try:
-            result = schema.model_validate_json(content)
+            result = llm.validate_response(content, schema)
         except ValidationError as exc:
             raise ToolError(f"The IDE model returned invalid {schema.__name__} JSON: {exc}") from exc
         if secondary:

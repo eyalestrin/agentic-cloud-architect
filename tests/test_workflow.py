@@ -15,6 +15,53 @@ from src.sessions import new_session, valid_thread_id
 from src.state import ArchitectureRequest, Design, Discovery, Evaluation, ProviderOpinion, Review, PILLARS
 
 
+@pytest.mark.parametrize("wrapper", [
+    lambda text: text,
+    lambda text: f"```json\n{text}\n```",
+    lambda text: f" \n```JSON\r\n{text}\r\n```\n ",
+    lambda text: f"```\n{text}\n```",
+])
+def test_model_response_accepts_json_and_single_fenced_json(wrapper):
+    from src.llm import validate_response
+
+    opinion = ProviderOpinion(summary="Preliminary", assumptions=[], limitations=[], sources=[], services=[])
+    assert validate_response(wrapper(opinion.model_dump_json()), ProviderOpinion) == opinion
+
+
+@pytest.mark.parametrize("content", [
+    '```json\n{"summary": "incomplete"}\n```',
+    '```json\nnot JSON\n```',
+    '```json\n{}\n',
+    'Here is JSON:\n```json\n{}\n```',
+    '```json\n{}\n```\n```json\n{}\n```',
+])
+def test_model_response_rejects_invalid_json_and_schema(content):
+    from pydantic import ValidationError
+    from src.llm import validate_response
+
+    with pytest.raises(ValidationError):
+        validate_response(content, ProviderOpinion)
+
+
+def test_endpoint_accepts_fenced_provider_opinion(monkeypatch):
+    from src import llm
+
+    opinion = ProviderOpinion(summary="Preliminary", assumptions=[], limitations=[], sources=[], services=[])
+    real_client = httpx.Client
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, json={"choices": [{"message": {
+            "content": f"```json\n{opinion.model_dump_json()}\n```"}}]})
+
+    monkeypatch.setattr(llm, "configuration", lambda secondary=False: ("https://example.com", "model", "key"))
+    monkeypatch.setattr(llm.httpx, "Client",
+                        lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs))
+    assert llm.ask("specialist", {}, ProviderOpinion) == opinion
+    assert len(requests) == 1
+
+
 def test_reference_refresh_retries_connection_resets(tmp_path, monkeypatch):
     from src import references
 
@@ -320,7 +367,12 @@ def test_vscode_model_selection_and_validation(monkeypatch):
     monkeypatch.setattr(vscode_backend, "bridge_request", completion)
     assert backend.ask("requirements", {"business_problem": "test"}, Discovery).requirements == "workload"
     assert captured[0]["model"] == "vendor/one"
+    opinion = ProviderOpinion(summary="Preliminary", assumptions=[], limitations=[], sources=[], services=[])
+    monkeypatch.setattr(vscode_backend, "bridge_request", lambda path, payload=None: {
+        "content": f"```json\n{opinion.model_dump_json()}\n```"})
+    assert backend.ask("specialist", {}, ProviderOpinion) == opinion
     monkeypatch.setattr(vscode_backend, "bridge_request", lambda path, payload=None: {"content": "{}"})
+    monkeypatch.setattr(vscode_backend.time, "sleep", lambda delay: None)
     with pytest.raises(ValueError):
         backend.ask("requirements", {}, Discovery, secondary=True)
 
@@ -518,8 +570,11 @@ mcp_server.main()
         else:
             raise AssertionError("Unexpected schema")
         model = "research-actual" if hint == "research-preference" or same_model else "review-actual"
+        text = json.dumps(data)
+        if '"title": "ProviderOpinion"' in params.system_prompt:
+            text = f"```json\n{text}\n```"
         return types.CreateMessageResult(role="assistant", model=model, stop_reason="endTurn",
-                                         content=types.TextContent(type="text", text=json.dumps(data)))
+                                         content=types.TextContent(type="text", text=text))
 
     async def verify():
         params = StdioServerParameters(command=sys.executable, args=["-c", script], cwd=root, env=env)

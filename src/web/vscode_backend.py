@@ -83,7 +83,7 @@ class VSCodeBackend:
                         time.sleep(wait_time)
                         continue
                     raise ValueError("VS Code model returned an empty response after all retry attempts.")
-                return schema.model_validate_json(content)
+                return llm.validate_response(content, schema)
             except Exception as exc:
                 last_error = exc
                 if attempt < max_attempts - 1:
