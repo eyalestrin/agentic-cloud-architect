@@ -24,12 +24,14 @@ Install Graphviz for the host OS:
 
 | Platform | Command | Notes |
 |---|---|---|
-| Ubuntu | `sudo apt update && sudo apt install graphviz` | Install `python3` and `python3-pip` if needed. |
+| Ubuntu | [See Ubuntu commands below](#ubuntu-graphviz-installation) | Install `python3` and `python3-pip` if needed. |
 | Red Hat Enterprise Linux | `sudo dnf install graphviz` | Enable the appropriate Red Hat repositories; install Python 3.11+ and pip if needed. |
 | macOS | `brew install graphviz` | Requires [Homebrew](https://brew.sh/). |
 | Windows Command Prompt | `winget install --id Graphviz.Graphviz --exact` | Install [Python for Windows](https://www.python.org/downloads/windows/) and enable the Python launcher. Ensure the Graphviz `bin` directory is on PATH. |
 
-On Ubuntu, run these as separate commands:
+### Ubuntu Graphviz installation
+
+Run each line as a complete command:
 
 ```sh
 sudo apt update
