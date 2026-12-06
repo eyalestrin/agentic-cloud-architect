@@ -285,6 +285,12 @@ These settings last for the current terminal session. In endpoint mode, an OpenA
 
 Open the [VS Code webview](#vs-code-webview-setup), select two models, and enter the business case and constraints or import a previous `requirements.json`. Respond to clarification and provider-approval cards, then review the results before requesting Terraform. Sessions are held in memory and disappear when the view closes; output files remain on the workspace host.
 
+### Protecting generated results
+
+The repository's `.gitignore` excludes timestamped run folders created directly in the repository root. For other output locations, set **Output parent directory** to a folder outside the repository; nested output folders are not covered by this rule. The default output parent is `~/agentic-cloud-architect`, which may itself be your repository.
+
+Check `git status --short` before committing and `git ls-files -- path/to/result-folder` to check whether a folder is already tracked. Ignore rules do not remove files already staged or committed. If needed, use `git rm -r --cached -- path/to/result-folder` to stop tracking a specific folder without deleting its local files, then review the staged changes. This does not remove data from existing commits or remote history, and force-adding ignored files can still include them.
+
 ## Use inside an AI assistant
 
 The same workflow is available as a **local stdio MCP server** for VS Code with GitHub Copilot, Google Antigravity, Claude Code, Claude Desktop and AWS Kiro. This is a tool integration, not a native extension. Choose either:
@@ -383,6 +389,8 @@ python3 architect.py update-references
 
 The updater fetches official AWS, Azure and Google Cloud framework and service catalog pages, writing attributed YAML-frontmatter Markdown **indexes** with page headings and links to `references/generated/`. The same update runs during each evaluation, so a failed update is reported rather than silently using stale information. These are entry-point indexes, not complete framework documentation or a comprehensive service inventory. Follow their official links for the full guidance, licensing and current details; the model sees the indexes, not the entire sites.
 
+Reference downloads retry transient connection failures up to three total attempts, with 1- and 2-second pauses. If they still fail, the error identifies the source and URL. HTTP error responses are reported without retries.
+
 ## Fetch service catalogs and prices
 
 These are separate, on-demand CLI commands; neither needs LLM credentials, and neither changes the architecture workflow or its existing pricing lookup. They fetch **public billing catalog** entries from the provider APIs, not a complete list of all cloud products or region availability:
@@ -410,6 +418,16 @@ All pages are fetched. The default destination is `<home>/agentic-cloud-architec
 AWS requires credentials with `pricing:DescribeServices` and `pricing:GetProducts` permissions, and uses the `us-east-1` pricing API endpoint. GCP requires the Cloud Billing API enabled and Application Default Credentials (for example `gcloud auth application-default login` with an appropriate quota project); access and quotas depend on your project. Azure's public Retail Prices API requires no credentials. Check the provider's [AWS Price List](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_pricing_GetProducts.html), [Azure Retail Prices](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices), and [GCP SKU API](https://cloud.google.com/billing/docs/reference/rest/v1/services.skus/list) documentation for access and pricing semantics. The API responses are list prices, not account-specific billing or total estimates; check units, tiers, effective dates, currency, discounts, taxes and applicability. GCP documents that latest SKU prices can be up to 12 hours old.
 
 ## Troubleshooting
+
+### Connection reset while fetching official references
+
+An error such as `ConnectError: [Errno 104] Connection reset by peer` can occur when a provider, proxy, firewall, or network drops a connection. If the error identifies an official reference, check the named URL from the machine or remote workspace running the project, verify its network and proxy/firewall settings, and retry later. You can test all reference downloads independently from the project root:
+
+```sh
+python3 architect.py update-references
+```
+
+On Windows Command Prompt use `py architect.py update-references`. This updates the local indexes and reports any failed source; it does not test model access. After resolving the connection issue, start a new assessment in the webview. A failed refresh does not fall back to stale indexes. Connection resets can also originate elsewhere; if the message does not identify a reference, inspect the full error and the operation that failed.
 
 ### VS Code webview won't start
 

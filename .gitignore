@@ -10,3 +10,5 @@ references/generated/
 .architect-install-*/
 node_modules/
 *.vsix
+# Timestamped architecture run folders at the repository root
+/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*_*/

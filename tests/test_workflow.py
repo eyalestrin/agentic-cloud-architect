@@ -6,12 +6,65 @@ import sys
 from pathlib import Path
 
 import pytest
+import httpx
 from fastapi.testclient import TestClient
 from langgraph.types import Command
 
 from src import agent
 from src.sessions import new_session, valid_thread_id
 from src.state import ArchitectureRequest, Design, Discovery, Evaluation, Review, PILLARS
+
+
+def test_reference_refresh_retries_connection_resets(tmp_path, monkeypatch):
+    from src import references
+
+    calls = []
+    delays = []
+    real_client = httpx.Client
+
+    def handler(request):
+        calls.append(request)
+        if len(calls) < 3:
+            raise httpx.ConnectError("[Errno 104] Connection reset by peer", request=request)
+        return httpx.Response(200, text="<title>Official</title><h1>Overview</h1>")
+
+    monkeypatch.setattr(references, "SOURCES", {"test": "https://example.com/"})
+    monkeypatch.setattr(references.httpx, "Client",
+                        lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs))
+    monkeypatch.setattr(references.time, "sleep", delays.append)
+    paths = references.refresh(tmp_path)
+    assert len(calls) == 3
+    assert delays == [1, 2]
+    assert paths == [tmp_path / "test.md"]
+    assert "# Official" in paths[0].read_text()
+
+
+@pytest.mark.parametrize("status", [None, 403])
+def test_reference_refresh_reports_source_and_does_not_use_stale_data(tmp_path, monkeypatch, status):
+    from src import references
+
+    calls = []
+    real_client = httpx.Client
+
+    def handler(request):
+        calls.append(request)
+        if status:
+            return httpx.Response(status)
+        raise httpx.ConnectError("[Errno 104] Connection reset by peer", request=request)
+
+    monkeypatch.setattr(references, "SOURCES", {"test": "https://example.com/"})
+    monkeypatch.setattr(references.httpx, "Client",
+                        lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs))
+    monkeypatch.setattr(references.time, "sleep", lambda delay: None)
+    stale = tmp_path / "test.md"
+    stale.write_text("stale")
+    with pytest.raises(RuntimeError) as error:
+        references.refresh(tmp_path)
+    assert "test" in str(error.value)
+    assert "https://example.com/" in str(error.value)
+    assert ("HTTP 403" if status else "ConnectError") in str(error.value)
+    assert len(calls) == (1 if status else 3)
+    assert stale.read_text() == "stale"
 
 
 def evaluation():

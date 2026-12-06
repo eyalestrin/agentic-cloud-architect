@@ -57,6 +57,8 @@ All artifacts are saved to your chosen output directory:
 - `requirements.json` - Captured requirements
 - `result.json` - Provider comparison, design, pricing evidence, and review
 
+Timestamped run folders created at the repository root are ignored by Git. For other locations, prefer an output parent outside the repository. See [Protecting generated results](./README.md#protecting-generated-results) before committing.
+
 ---
 
 ## Using the MCP Server (VS Code Integration)
@@ -105,6 +107,10 @@ python3 architect.py install
 ### VS Code webview won't start
 
 - Check that the extension is installed on the workspace host and at least two models are available to extensions. See [VS Code webview setup](./README.md#vs-code-webview-setup).
+
+### Connection reset during an assessment
+
+If the error identifies an official reference, check network and proxy access to its URL and retry. Reference downloads retry transient connection failures automatically. See [connection reset troubleshooting](./README.md#connection-reset-while-fetching-official-references) for a diagnostic command and next steps.
 
 ### Graphviz not found
 
