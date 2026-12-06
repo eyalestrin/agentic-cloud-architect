@@ -104,10 +104,83 @@ function renderClarifications(data) {
   gate.append(form);
 }
 
+function scoreTable(matrix) {
+  const table = document.createElement("table"); table.className = "w-full text-left text-sm";
+  const header = document.createElement("tr");
+  for (const title of ["Pillar", "Weight", "AWS", "Azure", "GCP", "Justification"]) header.append(element("th", title, "p-2"));
+  table.append(header);
+  for (const row of matrix) {
+    const tr = document.createElement("tr");
+    for (const key of ["pillar", "weight", "aws", "azure", "gcp", "justification"]) tr.append(element("td", String(row[key]), "p-2 border-t border-slate-700"));
+    table.append(tr);
+  }
+  const container = document.createElement("div"); container.className = "overflow-auto";
+  container.append(table); return container;
+}
+
+function frameworkTable(assessments) {
+  const table = document.createElement("table"); table.className = "w-full text-left text-sm";
+  const header = document.createElement("tr");
+  for (const title of ["Framework", "AWS", "Azure", "GCP"]) header.append(element("th", title, "p-2"));
+  table.append(header);
+  for (const assessment of assessments) {
+    const row = document.createElement("tr");
+    row.append(element("th", assessment.framework, "p-2"));
+    for (const provider of ["aws", "azure", "gcp"]) {
+      const score = assessment[provider];
+      row.append(element("td", `${score.score === null ? "Insufficient evidence" : `${score.score}/5`} — ${score.justification}`, "p-2 border-t border-slate-700"));
+    }
+    table.append(row);
+  }
+  const container = document.createElement("div"); container.className = "overflow-auto";
+  container.append(table); return container;
+}
+
+function readable(value) {
+  if (value === null || value === undefined) return element("span", "Not available");
+  if (typeof value !== "object") return element("span", String(value), "whitespace-pre-wrap break-words");
+  const list = document.createElement("ul"); list.className = "ml-4 list-disc space-y-1";
+  const entries = Array.isArray(value) ? value.map(item => ["", item]) : Object.entries(value);
+  if (!entries.length) return element("span", "None reported");
+  for (const [key, item] of entries) {
+    const li = document.createElement("li");
+    if (key) li.append(element("strong", `${key.replaceAll("_", " ")}: `, "capitalize"));
+    li.append(readable(item)); list.append(li);
+  }
+  return list;
+}
+
+function disclosure(title, value) {
+  const details = document.createElement("details"); details.className = "mt-3";
+  details.append(element("summary", title, "font-semibold cursor-pointer"), readable(value));
+  return details;
+}
+
+function comparisonContent(container, data) {
+  const recommended = data.recommended.join(", ");
+  container.append(element("p", `Recommendation: ${recommended}${data.recommended.length > 1 ? " (tied)" : ""}`, "font-bold text-lg"));
+  container.append(element("p", `Weighted scores (out of 5): ${Object.entries(data.totals).map(([provider, score]) => `${provider}: ${score}`).join(" · ")}`));
+  container.append(element("p", "Normalized pillar scores are estimates from 1 to 5; weights apply equally to all providers and determine the recommendation.", "text-sm text-slate-400"));
+  container.append(scoreTable(data.evaluation.matrix));
+  container.append(element("h3", "Provider grades against each well-architected framework", "font-semibold mt-3"));
+  container.append(element("p", "These supplemental grades use each framework's guidance and are not added to the weighted score.", "text-sm text-slate-400"));
+  container.append(frameworkTable(data.evaluation.framework_assessments));
+  container.append(element("h3", "Recommendation rationale", "font-semibold mt-3"), readable(data.evaluation.rationale));
+  container.append(element("h3", "Trade-offs", "font-semibold mt-3"), readable(data.evaluation.tradeoffs));
+  container.append(element("h3", "Independent challenge", "font-semibold mt-3"), readable(data.comparison_review));
+  container.append(disclosure("Assumptions and sources", {assumptions: data.evaluation.assumptions, sources: data.evaluation.sources, reference_status: data.reference_status}));
+  container.append(disclosure("Provider evidence and limitations", data.provider_evidence));
+  container.append(disclosure("Initial comparison before challenge", data.initial_evaluation));
+}
+
 function renderProvider(data) {
-  const gate = makeGate("Review comparison and confirm provider");
-  gate.append(element("pre", JSON.stringify({research_model: data.research_model, review_model: data.review_model, totals: data.totals, recommended: data.recommended, evaluation: data.evaluation, comparison_review: data.comparison_review, reference_status: data.reference_status, provider_evidence: data.provider_evidence}, null, 2), "whitespace-pre-wrap break-words text-sm"));
+  const gate = makeGate("Cloud provider comparison");
+  gate.append(element("p", `Research: ${data.research_model} · Independent review: ${data.review_model}`, "text-slate-400"));
+  comparisonContent(gate, data);
   const form = document.createElement("form"); form.className = "space-y-3 mt-4";
+  const override = document.createElement("details");
+  override.append(element("summary", "Choose another provider (optional)", "cursor-pointer"));
+  const label = element("label", "Provider", "block mt-2");
   const select = document.createElement("select"); select.name = "provider"; select.className = "block bg-slate-800 rounded p-2";
   for (const provider of ["AWS", "Azure", "GCP"]) {
     const option = element("option", provider); option.value = provider;
@@ -117,7 +190,15 @@ function renderProvider(data) {
   const reason = document.createElement("input"); reason.name = "reason";
   reason.placeholder = "Reason required when overriding the recommended provider";
   reason.className = "block w-full bg-slate-800 rounded p-2";
-  form.append(select, reason, element("button", "Confirm provider", "bg-cyan-600 rounded px-4 py-2"));
+  const button = element("button", "Continue with recommendation", "bg-cyan-600 rounded px-4 py-2");
+  const updateChoice = () => {
+    const isOverride = !data.recommended.includes(select.value);
+    reason.required = isOverride;
+    button.textContent = isOverride ? `Continue with ${select.value}` : "Continue with recommendation";
+  };
+  select.addEventListener("change", updateChoice);
+  label.append(select); override.append(label, reason);
+  form.append(override, button);
   form.onsubmit = async event => {
     event.preventDefault();
     try {
@@ -137,17 +218,13 @@ async function artifactUrl(url) {
 async function renderResult(data) {
   $("results").classList.remove("hidden");
   $("models").textContent = `Research: ${data.research_model} · Independent review: ${data.review_model}`;
-  const table = document.createElement("table"); table.className = "w-full text-left";
-  const header = document.createElement("tr");
-  for (const title of ["Pillar", "Weight", "AWS", "Azure", "GCP", "Justification"]) header.append(element("th", title, "p-2"));
-  table.append(header);
-  for (const row of data.waf_matrix) {
-    const tr = document.createElement("tr");
-    for (const key of ["pillar", "weight", "aws", "azure", "gcp", "justification"]) tr.append(element("td", String(row[key]), "p-2 border-t border-slate-700"));
-    table.append(tr);
-  }
-  $("comparison").replaceChildren(element("h3", `Selected: ${data.recommended_provider} | Weighted scores: ${JSON.stringify(data.totals)}`, "font-bold mb-3"), table);
-  $("details").textContent = JSON.stringify({evaluation: data.evaluation, comparison_review: data.comparison_review, reference_status: data.reference_status, provider_evidence: data.provider_evidence, design: data.design, pricing: data.costs, review: data.review}, null, 2);
+  const comparison = $("comparison");
+  comparison.replaceChildren(element("h3", `Selected provider: ${data.recommended_provider}`, "font-bold mb-3"));
+  const maxScore = Math.max(...Object.values(data.totals));
+  comparisonContent(comparison, {...data, recommended: Object.keys(data.totals).filter(provider => data.totals[provider] === maxScore)});
+  const details = $("details"); details.replaceChildren();
+  if (data.diagram_warnings.length) details.append(element("h4", "Diagram icon substitutions", "font-semibold text-amber-300"), readable(data.diagram_warnings));
+  details.append(disclosure("Architecture design", data.design), disclosure("Pricing evidence", data.costs), disclosure("Architecture review", data.review));
   try {
     const url = await artifactUrl(data.diagram_url);
     $("diagram").src = url; $("download").href = url;

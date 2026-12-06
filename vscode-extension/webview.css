@@ -8,6 +8,7 @@ button:disabled { opacity: .5; }
 a { color: var(--vscode-textLink-foreground); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 table { width: 100%; text-align: left; }
+.overflow-auto { overflow: auto; }
 th, td { padding: .5rem; border-bottom: 1px solid var(--vscode-panel-border); }
 img { max-width: 100%; }
 .hidden { display: none; }

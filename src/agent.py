@@ -8,7 +8,7 @@ from langgraph.types import interrupt
 
 from . import llm, references
 from .state import ArchitectureRequest, Design, Discovery, Evaluation, Provider, ProviderOpinion, Question, Review, TerraformFiles, WorkflowState
-from .tools.diagram_tool import render_diagram
+from .tools.diagram_tool import available_icons, render_diagram, resolve_icon_fallbacks
 from .tools import evidence
 from .tools.pricing import candidates
 from .tools.terraform_tool import write_terraform
@@ -123,11 +123,26 @@ def review_comparison(state: WorkflowState) -> dict:
     return {"comparison_review": assessment.model_dump()}
 
 
+def revise_comparison(state: WorkflowState) -> dict:
+    initial = Evaluation.model_validate(state["evaluation"])
+    revised = llm.ask("evaluation", {
+        "task": "Reassess the normalized pillar comparison and each framework/provider assessment in light of the independent critique. Address each material finding in the rationale, justifications, assumptions or tradeoffs; explain disagreements and uncertainty. Preserve the original pillar weights exactly. Return the complete revised evaluation.",
+        "request": state["request"], "discovery": state["discovery"], "answers": state.get("answers", {}),
+        "initial_evaluation": initial.model_dump(), "comparison_review": state["comparison_review"],
+        "provider_evidence": provider_evidence(state), "official_sources": state["official_sources"],
+        "reference_status": state["reference_status"],
+    }, Evaluation)
+    if {row.pillar: row.weight for row in revised.matrix} != {row.pillar: row.weight for row in initial.matrix}:
+        raise ValueError("The revised comparison changed the original pillar weights.")
+    return {"initial_evaluation": initial.model_dump(), "evaluation": revised.model_dump()}
+
+
 def confirm(state: WorkflowState) -> dict:
     evaluation = Evaluation.model_validate(state["evaluation"])
     totals = evaluation.totals()
     winners = [provider for provider, score in totals.items() if score == max(totals.values())]
     answer = interrupt({"type": "provider_confirmation", "evaluation": evaluation.model_dump(),
+                        "initial_evaluation": state["initial_evaluation"],
                         "comparison_review": state["comparison_review"],
                         "provider_evidence": provider_evidence(state), "reference_status": state["reference_status"],
                         "research_model": llm.model_name(), "review_model": llm.model_name(True),
@@ -146,9 +161,11 @@ def design(state: WorkflowState) -> dict:
                "evaluation": state["evaluation"], "approved_provider": state["provider"],
                "official_sources": state["official_sources"], "reference_status": state["reference_status"],
                "provider_evidence": provider_evidence(state)[state["provider"]],
-               "comparison_review": state["comparison_review"]}
+               "comparison_review": state["comparison_review"],
+               "available_diagram_icons": available_icons(state["provider"])}
     architecture = llm.ask("design", {**payload, "previous_diagram_error": state.get("diagram_error", "")}, Design)
-    return {"design": architecture.model_dump()}
+    architecture, warnings = resolve_icon_fallbacks(state["provider"], architecture)
+    return {"design": architecture.model_dump(), "diagram_warnings": warnings}
 
 
 def diagram(state: WorkflowState) -> dict:
@@ -174,17 +191,21 @@ def review(state: WorkflowState) -> dict:
         "task": "Independently critically review the evaluation and design against the same constraints. Identify unsupported claims, pricing and residency gaps, biases and alternatives; do not blindly endorse.",
         "requirements": state["request"], "answers": state.get("answers", {}),
         "evaluation": state["evaluation"], "provider": state["provider"], "design": state["design"],
+        "diagram_warnings": state.get("diagram_warnings", []),
         "pricing_evidence": costs, "official_sources": state["official_sources"],
         "reference_status": state["reference_status"], "provider_evidence": provider_evidence(state),
         "comparison_review": state["comparison_review"],
+        "initial_evaluation": state["initial_evaluation"],
     }, Review, secondary=True)
     result = {
         "requirements": state["request"], "answers": state.get("answers", {}),
         "evaluation": state["evaluation"], "totals": Evaluation.model_validate(state["evaluation"]).totals(),
         "provider": state["provider"], "override_reason": state.get("override_reason", ""),
-        "design": state["design"], "costs": costs, "review": assessment.model_dump(),
+        "design": state["design"], "diagram_warnings": state.get("diagram_warnings", []),
+        "costs": costs, "review": assessment.model_dump(),
         "provider_evidence": provider_evidence(state), "reference_status": state["reference_status"],
         "comparison_review": state["comparison_review"],
+        "initial_evaluation": state["initial_evaluation"],
         "research_model": llm.model_name(), "review_model": llm.model_name(True),
     }
     save_json(Path(state["output_dir"]) / "result.json", result)
@@ -202,6 +223,7 @@ def build_graph():
                       (f"{provider.lower()}_regions", collect_regions(provider)),
                       (f"{provider.lower()}_pricing", collect_prices(provider))])
     tasks.extend([("evaluate_waf", evaluate), ("review_comparison", review_comparison),
+                  ("revise_comparison", revise_comparison),
                   ("confirm_provider", confirm), ("design_architecture", design), ("render_diagram", diagram),
                   ("price_architecture", price), ("independent_review", review)])
     for name, function in tasks:

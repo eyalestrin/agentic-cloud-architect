@@ -42,7 +42,7 @@ If the command is missing, search for `Cloud Architect` in the Command Palette a
    - Availability, RTO, and RPO requirements
 3. **Click "Start assessment"**
 4. **Answer clarification questions** if the agent needs more details
-5. **Review the provider comparison, evidence, and independent critique** and select your preferred cloud provider
+5. **Review the scored provider comparison and independent critique**; continue with the recommended provider or optionally choose another with a reason
 6. **Review the architecture design** including:
    - Recommended services and architecture diagram
    - Pricing estimates

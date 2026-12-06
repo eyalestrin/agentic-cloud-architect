@@ -44,8 +44,21 @@ class PillarScore(BaseModel):
     justification: str
 
 
+class FrameworkProviderScore(BaseModel):
+    score: int | None = Field(ge=1, le=5)
+    justification: str
+
+
+class FrameworkAssessment(BaseModel):
+    framework: Provider
+    aws: FrameworkProviderScore
+    azure: FrameworkProviderScore
+    gcp: FrameworkProviderScore
+
+
 class Evaluation(BaseModel):
     matrix: list[PillarScore]
+    framework_assessments: list[FrameworkAssessment]
     rationale: str
     tradeoffs: str
     assumptions: list[str]
@@ -55,6 +68,9 @@ class Evaluation(BaseModel):
     def all_pillars_once(self):
         if len(self.matrix) != len(PILLARS) or {s.pillar for s in self.matrix} != set(PILLARS):
             raise ValueError("The evaluation must include each of the six pillars exactly once")
+        if (len(self.framework_assessments) != 3
+                or {item.framework for item in self.framework_assessments} != {"AWS", "Azure", "GCP"}):
+            raise ValueError("The evaluation must include AWS, Azure and GCP frameworks exactly once")
         return self
 
     def totals(self) -> dict[str, float]:
@@ -135,12 +151,14 @@ class WorkflowState(TypedDict, total=False):
     discovery: dict
     answers: dict
     evaluation: dict
+    initial_evaluation: dict
     provider: Provider
     override_reason: str
     design: dict
     costs: list
     review: dict
     diagram: str
+    diagram_warnings: list[str]
     terraform_result: dict
     official_sources: dict
     reference_status: str

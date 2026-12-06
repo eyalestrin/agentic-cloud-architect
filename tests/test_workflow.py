@@ -118,6 +118,11 @@ def evaluation():
     return Evaluation.model_validate({
         "matrix": [{"pillar": name, "weight": 1, "aws": 4, "azure": 3, "gcp": 2,
                     "justification": "Constraint-based assessment"} for name in PILLARS],
+        "framework_assessments": [
+            {"framework": framework, **{provider: {"score": score, "justification": "Requirement evidence"}
+                                        for provider, score in (("aws", 4), ("azure", 3), ("gcp", 2))}}
+            for framework in ("AWS", "Azure", "GCP")
+        ],
         "rationale": "AWS scores highest", "tradeoffs": "Review tradeoffs", "assumptions": [], "sources": [],
     })
 
@@ -129,6 +134,41 @@ def test_scoring_requires_all_pillars():
     invalid["matrix"].pop()
     with pytest.raises(ValueError):
         Evaluation.model_validate(invalid)
+    invalid = score.model_dump()
+    invalid["framework_assessments"].pop()
+    with pytest.raises(ValueError, match="frameworks exactly once"):
+        Evaluation.model_validate(invalid)
+
+
+def test_comparison_revision_uses_challenge_and_preserves_weights(monkeypatch):
+    initial = evaluation()
+    state = {
+        "evaluation": initial.model_dump(), "comparison_review": {"findings": ["GCP meets the constraint better"]},
+        "request": {}, "discovery": {}, "official_sources": {}, "reference_status": "unavailable",
+        **{f"{p}_{key}": {} for p in ("aws", "azure", "gcp") for key in ("services", "regions", "opinion", "prices")},
+    }
+
+    def revise(skill, data, schema, secondary=False):
+        assert data["comparison_review"] == state["comparison_review"]
+        revised = initial.model_copy(deep=True)
+        for row in revised.matrix:
+            row.gcp = 5
+        revised.rationale = "The challenge changed the assessment."
+        return revised
+
+    monkeypatch.setattr(agent.llm, "ask", revise)
+    result = agent.revise_comparison(state)
+    assert Evaluation.model_validate(result["evaluation"]).totals()["GCP"] == 5
+    assert result["initial_evaluation"] == initial.model_dump()
+
+    def change_weights(*args, **kwargs):
+        revised = revise(*args, **kwargs)
+        revised.matrix[0].weight = 2
+        return revised
+
+    monkeypatch.setattr(agent.llm, "ask", change_weights)
+    with pytest.raises(ValueError, match="changed the original pillar weights"):
+        agent.revise_comparison(state)
 
 
 def mock_integrations(monkeypatch):
@@ -184,7 +224,33 @@ def test_workflow_pauses_and_persists_requirements(tmp_path, monkeypatch):
     assert result["override_reason"] == "Existing expertise"
     stored = json.loads((tmp_path / next(tmp_path.iterdir()).name / "requirements.json").read_text())
     assert stored["clarifications"]["residency"] == "EU"
-    assert (tmp_path / next(tmp_path.iterdir()).name / "result.json").exists()
+    stored_result = json.loads((tmp_path / next(tmp_path.iterdir()).name / "result.json").read_text())
+    assert stored_result["initial_evaluation"] == gate["initial_evaluation"]
+
+
+def test_provider_recommendation_reflects_independent_challenge(tmp_path, monkeypatch):
+    mock_integrations(monkeypatch)
+    original_ask = agent.llm.ask
+
+    def ask(skill, data, schema, secondary=False):
+        if schema is Evaluation and "initial_evaluation" in data:
+            assert data["comparison_review"]["findings"]
+            revised = evaluation()
+            for row in revised.matrix:
+                row.gcp = 5
+            return revised
+        return original_ask(skill, data, schema, secondary=secondary)
+
+    monkeypatch.setattr(agent.llm, "ask", ask)
+    thread_id, state = new_session(ArchitectureRequest(business_problem="Run a resilient retail application", output_directory=str(tmp_path)))
+    graph = agent.build_graph()
+    config = {"configurable": {"thread_id": thread_id}}
+    list(graph.stream(state, config, stream_mode="updates"))
+    events = list(graph.stream(Command(resume={"residency": "EU", "technology_style": "conventional"}), config, stream_mode="updates"))
+    gate = events[-1]["__interrupt__"][0].value
+    assert gate["recommended"] == ["GCP"]
+    assert Evaluation.model_validate(gate["initial_evaluation"]).totals()["AWS"] == 4
+    assert gate["totals"]["GCP"] == 5
 
 
 def test_missing_evidence_and_provider_pricing_reach_both_reviews(tmp_path, monkeypatch):
@@ -343,7 +409,7 @@ def test_web_vscode_models_follow_session_through_gates(tmp_path, monkeypatch):
     assert "event: result" in result
     assert '"research_model": "vendor/research"' in result
     assert '"review_model": "vendor/review"' in result
-    assert observed == ["vendor/research"] * 5 + ["vendor/review", "vendor/research", "vendor/review"]
+    assert observed == ["vendor/research"] * 5 + ["vendor/review", "vendor/research", "vendor/research", "vendor/review"]
     assert client.post(f"/api/sessions/{thread_id}/terraform").json()["status"] == "vendor/research"
     assert llm._backend.get() is None
 
@@ -608,7 +674,7 @@ mcp_server.main()
             assert stored["research_model"] == "research-actual"
             assert stored["review_model"] == "review-actual"
             assert stored["costs"][0]["call"] == 1
-            assert calls == ["research-preference"] * 5 + ["review-preference", "research-preference", "review-preference"]
+            assert calls == ["research-preference"] * 5 + ["review-preference", "research-preference", "research-preference", "review-preference"]
             response = await client.call_tool("create_terraform", {
                 "session_id": session_id, "user_confirmed": True,
             })

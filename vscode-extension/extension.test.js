@@ -195,3 +195,60 @@ test("assessment requires a VS Code webview with two available models", async ()
     if (!canStart) assert.notEqual(document.getElementById("error").textContent, "");
   }
 });
+
+test("comparison displays scores and defaults to the challenged recommendation with optional override", async () => {
+  const elements = new Map(), posts = [];
+  function makeElement(tag = "div") {
+    return {
+      tag, children: [], classList: { add() {}, remove() {} },
+      addEventListener(name, handler) { this[`on${name}`] = handler; },
+      append(...children) { this.children.push(...children); },
+      replaceChildren(...children) { this.children = children; },
+      get value() { return this.tag === "select" ? this.children.find(child => child.selected)?.value : this._value || ""; },
+      set value(value) { this._value = value; }
+    };
+  }
+  const document = {
+    getElementById(id) { if (!elements.has(id)) elements.set(id, makeElement()); return elements.get(id); },
+    createElement: makeElement
+  };
+  const descendants = node => [node, ...node.children.flatMap(descendants)];
+  const context = {
+    document, window: {},
+    FormData: class {
+      constructor(form) { return descendants(form).filter(item => item.name).map(item => [item.name, item.value]); }
+    },
+    fetch: async (url, options) => { posts.push(JSON.parse(options.body)); return { ok: true, json: async () => ({}) }; },
+    EventSource: class { addEventListener() {} }
+  };
+  const script = fs.readFileSync(path.join(__dirname, "..", "web", "app.js"), "utf8");
+  vm.runInNewContext(script, context);
+  context.renderProvider({
+    research_model: "research", review_model: "review", recommended: ["GCP"],
+    totals: { AWS: 3, Azure: 4, GCP: 5 },
+    evaluation: { matrix: [{ pillar: "Security", weight: 1, aws: 3, azure: 4, gcp: 5, justification: "Evidence" }],
+      framework_assessments: [{framework: "Azure", aws: {score: null, justification: "Missing evidence"},
+        azure: {score: 4, justification: "Azure assessment"}, gcp: {score: 5, justification: "GCP assessment"}}],
+      rationale: "GCP leads", tradeoffs: "Tradeoffs", assumptions: [], sources: [] },
+    initial_evaluation: {}, comparison_review: { findings: ["Challenge"], alternative: "Alternative", limitations: [] },
+    provider_evidence: {}, reference_status: "Unavailable"
+  });
+  const all = descendants(elements.get("gate"));
+  assert.ok(all.some(item => item.tag === "table"));
+  assert.ok(all.some(item => item.textContent === "GCP leads"));
+  assert.ok(all.some(item => item.textContent === "Challenge"));
+  assert.ok(all.some(item => item.textContent === "Insufficient evidence — Missing evidence"));
+  assert.ok(!all.some(item => item.tag === "pre"));
+  const form = all.find(item => item.tag === "form");
+  const select = all.find(item => item.tag === "select");
+  const reason = all.find(item => item.name === "reason");
+  const button = all.find(item => item.tag === "button");
+  assert.equal(select.value, "GCP");
+  assert.equal(button.textContent, "Continue with recommendation");
+  await form.onsubmit({ preventDefault() {} });
+  assert.equal(posts[0].provider, "GCP");
+  select.children.forEach(option => { option.selected = option.value === "AWS"; });
+  select.onchange();
+  assert.equal(reason.required, true);
+  assert.equal(button.textContent, "Continue with AWS");
+});

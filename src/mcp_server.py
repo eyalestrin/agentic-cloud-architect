@@ -24,8 +24,10 @@ mcp = MCPServer(
     instructions=(
         "Use these tools to run the architecture workflow. Ask the user for their business case first, "
         "and obtain consent before sending requirements to the selected model services. Present all "
-        "clarification questions to the user and forward their answers. Present the provider comparison "
-        "and obtain the user's explicit provider confirmation before calling confirm_provider. Present the "
+        "clarification questions to the user and forward their answers. Present the comparison as a readable "
+        "pillar-by-provider scores, each provider's grades against each well-architected framework, the "
+        "recommendation and independent critique, not raw JSON. Explain that framework grades are supplemental. Offer to "
+        "continue with the recommended provider by default or override it, and obtain confirmation before calling confirm_provider. Present the "
         "final result and obtain explicit consent before calling create_terraform. Do not invent approvals "
         "or automatically apply Terraform. For host model mode, ask the user for research and review model "
         "preferences, and explain that the host controls selection and may request sampling approval. "
@@ -91,7 +93,9 @@ class ArchitectureSessions:
                     "selected_provider": state["provider"], "override_reason": state.get("override_reason", ""),
                     "evaluation": state["evaluation"], "totals": Evaluation.model_validate(state["evaluation"]).totals(),
                     "design": state["design"], "costs": state["costs"], "review": state["review"],
+                    "diagram_warnings": state.get("diagram_warnings", []),
                     "comparison_review": state["comparison_review"],
+                    "initial_evaluation": state["initial_evaluation"],
                     "provider_evidence": provider_evidence(state), "reference_status": state["reference_status"],
                     "research_model": llm.model_name(), "review_model": llm.model_name(True),
                     "diagram": state["diagram"],
@@ -191,7 +195,8 @@ def start_architecture(request: ArchitectureRequest, user_confirmed_data_sharing
     """Start after the user provides a business case and consents to sending data to both models.
 
     Ask for the output directory, defaulting to the user's home. Return every clarification question
-    or the provider comparison to the user. Never choose or approve a provider on their behalf.
+    or a readable provider comparison and challenged recommendation to the user. Offer the recommendation
+    as the default, with an option to override; do not invent confirmation.
     For host mode, ask for both model preferences. They are hints; the host selects actual models.
     """
     if not user_confirmed_data_sharing:
@@ -215,9 +220,10 @@ def answer_clarifications(session_id: str, answers: dict[str, str], ctx: Context
 @mcp.tool()
 def confirm_provider(session_id: str, provider: Provider, user_confirmed: bool, reason: str = "",
                      ctx: Context | None = None) -> dict[str, Any] | types.InputRequiredResult:
-    """Proceed only after showing the comparison and obtaining the user's explicit provider choice.
+    """Proceed only after showing the comparison and obtaining the user's confirmation.
 
-    Set user_confirmed to true only after that confirmation. Supply the user's reason for an override.
+    Offer the recommended provider as the default. Set user_confirmed to true only after confirmation.
+    Supply the user's reason for an override.
     """
     if not user_confirmed:
         raise ValueError("Explicit user confirmation is required.")
