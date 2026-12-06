@@ -524,6 +524,19 @@ AWS requires credentials with `pricing:DescribeServices` and `pricing:GetProduct
 
 **Problem:** Error "dot: command not found" or diagram generation fails.
 
+If Ubuntu reports `install: missing destination file operand after 'graphviz'`,
+you ran `install graphviz` instead of the package-manager command. `install` is
+a file-copying utility, not a package installer. Run these commands separately:
+
+```sh
+sudo apt update
+sudo apt install graphviz
+dot -V
+```
+
+The last command should print the Graphviz version. If sudo access is unavailable,
+contact your system administrator.
+
 **Solutions:**
 1. **Install Graphviz** (see [Prerequisites](#prerequisites) section for your OS)
 

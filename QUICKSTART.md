@@ -116,6 +116,10 @@ Install Graphviz:
 
 Verify installation: `dot -V`
 
+On Ubuntu, `install graphviz` alone invokes a file-copying utility, not the
+package manager. For the "missing destination file operand" error, see
+[Graphviz troubleshooting](./README.md#graphviz-not-found).
+
 ### Model configuration errors
 
 For MCP endpoint mode, ensure your model endpoints are configured. See the main README for details on:
