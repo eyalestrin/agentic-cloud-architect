@@ -64,12 +64,16 @@ def test_failed_install_cleans_staging(install_root, monkeypatch):
 
 def test_activate_checks_runtime(install_root, monkeypatch):
     architect.DEPENDENCIES.mkdir()
+    extra_path = architect.DEPENDENCIES / "extra"
+    extra_path.mkdir()
+    (architect.DEPENDENCIES / "extra.pth").write_text("extra\n", encoding="utf-8")
     (architect.DEPENDENCIES / architect.MARKER).write_text(
         json.dumps({"owner": "agentic-cloud-architect", "runtime": architect.runtime()}), encoding="utf-8",
     )
     monkeypatch.setattr(sys, "path", sys.path.copy())
     architect.activate()
     assert sys.path[1] == str(architect.DEPENDENCIES)
+    assert str(extra_path) in sys.path
     monkeypatch.setattr(architect, "runtime", lambda: {"platform": "different"})
     with pytest.raises(RuntimeError, match="runtime or platform changed"):
         architect.activate()

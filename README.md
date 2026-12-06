@@ -680,6 +680,8 @@ py architect.py test
 
 If you already installed without `--test`, run `architect.py uninstall` before reinstalling with `--test`; use the platform's Python command for both. The PNG test is skipped when `dot` is unavailable; installing Graphviz and verifying `dot -V` ensures it runs. The tests exercise filesystem paths with spaces, Unicode requirements, launcher commands, the webview workflow and catalog lookups. Model and pricing integrations are mocked; a successful test suite does not validate real credentials or live cloud/model APIs.
 
+On Windows, the installer includes `pywin32` for the MCP SDK's stdio transport and activates its package paths. If you already installed dependencies, uninstall and reinstall to pick up this Windows-specific dependency.
+
 The GitHub Actions workflow runs the suite on GitHub-hosted Ubuntu, Windows and macOS runners with Python 3.11 and 3.12, plus a Red Hat UBI 10 container with its system Python. UBI is RHEL-derived but is not a full RHEL host installation. The workflow checks Graphviz before the suite, so the real PNG test cannot silently pass by skipping it. GitHub's `-latest` images are its current stable images, not necessarily the newest OS releases. Check the Actions results for the platforms actually tested; adding the workflow alone does not certify them.
 
 ## Uninstall

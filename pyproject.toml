@@ -20,6 +20,7 @@ dependencies = [
   "google-cloud-billing>=1.13,<2",
   "python-hcl2>=6,<8",
   "mcp>=2.3,<3",
+  "pywin32>=306; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

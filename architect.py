@@ -3,6 +3,7 @@
 import json
 import platform
 import shutil
+import site
 import subprocess
 import sys
 import tempfile
@@ -73,7 +74,10 @@ def activate() -> None:
     marker = json.loads((DEPENDENCIES / MARKER).read_text(encoding="utf-8"))
     if marker.get("runtime") != runtime():
         raise RuntimeError("Python runtime or platform changed. Uninstall and reinstall dependencies with this Python.")
-    sys.path.insert(1, str(DEPENDENCIES))
+    dependency_path = str(DEPENDENCIES)
+    site.addsitedir(dependency_path)
+    sys.path.remove(dependency_path)
+    sys.path.insert(1, dependency_path)
 
 
 def main() -> None:

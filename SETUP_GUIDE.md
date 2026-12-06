@@ -263,6 +263,15 @@ python3 architect.py uninstall
 python3 architect.py install
 ```
 
+On Windows, if MCP reports `No module named 'pywintypes'`, reinstall dependencies so the Windows-specific MCP transport dependency is installed:
+
+```bat
+py architect.py uninstall
+py architect.py install
+```
+
+For development tests, use `py architect.py install --test` instead.
+
 ### Issue: "dot: command not found" (Graphviz missing)
 
 **Solution:** See "Install Graphviz" section above for your OS.
