@@ -15,14 +15,37 @@ This guide explains how to set up and run the Agentic Cloud Architect for differ
 
 The graphical interface runs inside VS Code. No MCP configuration or separate model endpoints are needed.
 
+### Install Python on Windows with PowerShell
+
+The project requires Python 3.11 or later. In VS Code, open **Terminal → New Terminal** and select a PowerShell profile. Install Python 3.12 with the Windows Package Manager (`winget`) by running this command in the terminal:
+
+```powershell
+winget install --id Python.Python.3.12 --exact --source winget
+```
+
+If WinGet is unavailable, install Python 3.12 from [python.org](https://www.python.org/downloads/windows/) and enable the Python launcher in the installer. Restart VS Code after installation, then verify Python and pip in a new PowerShell terminal:
+
+```powershell
+py -3.12 --version
+py -3.12 -m pip --version
+```
+
+Use `py -3.12` for the project installation below and subsequent project commands, including uninstall and reinstall. To find the interpreter path for the VS Code **Cloud Architect: Python** setting or MCP configuration, run:
+
+```powershell
+py -3.12 -c "import sys; print(sys.executable)"
+```
+
+The project also supports other Python versions starting with 3.11. If using another version, select it consistently for installation and execution; see [Installation](./README.md#installation).
+
 ### 1. Install Dependencies
 
 ```bash
 # Linux/macOS
 python3 architect.py install
 
-# Windows Command Prompt
-py architect.py install
+# Windows PowerShell or Command Prompt (Python 3.12)
+py -3.12 architect.py install
 ```
 
 This command:
@@ -97,10 +120,12 @@ For users with GitHub Copilot in VS Code who want to use the agent through chat.
 
 1. **Get Python and project paths:**
 
-   In VS Code terminal:
+   In a Linux/macOS VS Code terminal:
    ```bash
    python3 -c "import sys; print(sys.executable)"
    ```
+
+   In Windows PowerShell, use `py -3.12 -c "import sys; print(sys.executable)"` if you installed dependencies with Python 3.12. Otherwise, select the interpreter you used for installation.
 
    Also note your project path, e.g., `/home/user/agentic-cloud-architect`
 

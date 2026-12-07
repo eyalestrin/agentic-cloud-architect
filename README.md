@@ -14,7 +14,7 @@ Choose your approach:
 
 ## Prerequisites
 
-- Python 3.11 or later and pip. Run `python3 --version` / `python3 -m pip --version` on Linux/macOS or `py --version` / `py -m pip --version` in Windows Command Prompt to check. Install pip or a compatible Python version using your OS's package manager or the official Python installer if necessary.
+- Python 3.11 or later and pip. Run `python3 --version` / `python3 -m pip --version` on Linux/macOS or `py --version` / `py -m pip --version` on Windows to check. For installation from the VS Code PowerShell terminal, see [Install Python on Windows with PowerShell](./SETUP_GUIDE.md#install-python-on-windows-with-powershell).
 - Graphviz `dot` on PATH for PNG rendering. Install it using the commands below, reopen the terminal if needed, and run `dot -V`. Installing OS packages may require administrator privileges and configured package repositories.
 - Internet access to the three cloud documentation sites, pricing APIs, and remote model endpoints when used. Local Ollama inference does not require an internet connection once the models are downloaded.
 - MCP endpoint mode needs two OpenAI-compatible chat-completions models supporting JSON-object responses and the appropriate credentials. The VS Code webview uses available VS Code models instead; MCP host mode requires a host that supports model sampling and supplies two distinct reported model IDs. Different IDs do not guarantee independent review. Model responses may be raw JSON or a single Markdown JSON code block; they must still pass schema validation.

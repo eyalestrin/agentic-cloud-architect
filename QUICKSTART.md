@@ -6,7 +6,7 @@ The graphical interface runs inside VS Code. No MCP server or separate model end
 
 ### Prerequisites
 
-1. Python 3.11 or later
+1. Python 3.11 or later ([install from VS Code PowerShell](./SETUP_GUIDE.md#install-python-on-windows-with-powershell))
 2. Graphviz (for architecture diagrams)
 3. VS Code with at least two models available to extensions.
 
@@ -16,11 +16,11 @@ The graphical interface runs inside VS Code. No MCP server or separate model end
 # Linux/macOS
 python3 architect.py install
 
-# Windows Command Prompt
-py architect.py install
+# Windows PowerShell or Command Prompt (Python 3.12)
+py -3.12 architect.py install
 ```
 
-This installs dependencies to `.architect-deps/` within the project directory.
+This installs dependencies to `.architect-deps/` within the project directory. If you use another supported Python version, select the same interpreter for installation and execution; see [Installation](./README.md#installation).
 
 ### Opening the VS Code Webview
 
@@ -71,12 +71,18 @@ For use with VS Code and GitHub Copilot:
 
 1. Install the project:
    ```bash
+   # Linux/macOS
    python3 architect.py install
+   # Windows PowerShell or Command Prompt (Python 3.12)
+   py -3.12 architect.py install
    ```
 
 2. Get the Python path:
    ```bash
+   # Linux/macOS
    python3 -c "import sys; print(sys.executable)"
+   # Windows PowerShell or Command Prompt (Python 3.12)
+   py -3.12 -c "import sys; print(sys.executable)"
    ```
 
 3. In VS Code:
