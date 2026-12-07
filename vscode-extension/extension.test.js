@@ -65,8 +65,9 @@ test("model bridge authenticates, selects the requested model and reports errors
   }
 });
 
-test("webview command exposes model list through its authenticated proxy", async () => {
+test("webview proxy serves model and artifact requests and rejects unsupported paths", async () => {
   const root = path.resolve(__dirname, "..");
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), "architect-proxy-test-"));
   const uri = location => ({ fsPath: location, toString: () => location });
   let onMessage, onDispose;
   const replies = [];
@@ -98,9 +99,28 @@ test("webview command exposes model list through its authenticated proxy", async
     const body = JSON.parse(Buffer.from(reply.data, "base64").toString("utf8"));
     assert.deepEqual(body.models.map(model => model.key), ["v/one", "v/two"]);
     await onMessage({ kind: "request", id: 2, method: "GET", path: "/other" });
-    assert.equal(replies.some(item => item.id === 2), false);
+    assert.equal(replies.find(item => item.id === 2).kind, "failure");
+    await onMessage({ kind: "request", id: 3, method: "POST", path: "/api/sessions",
+      body: JSON.stringify({ business_problem: "A resilient retail application", output_directory: output,
+        research_model: "v/one", review_model: "v/two" }) });
+    const sessionReply = replies.find(item => item.id === 3);
+    assert.equal(sessionReply.status, 200);
+    const { thread_id } = JSON.parse(Buffer.from(sessionReply.data, "base64").toString("utf8"));
+    const run = fs.readdirSync(output).find(name => name.endsWith(thread_id));
+    for (const [id, name, bytes, type] of [
+      [4, "analysis.pdf", Buffer.from("%PDF-test"), "application/pdf"],
+      [5, "architecture.png", Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), "image/png"]
+    ]) {
+      fs.writeFileSync(path.join(output, run, name), bytes);
+      await onMessage({ kind: "request", id, method: "GET", path: `/api/artifacts/${thread_id}/${name}` });
+      const artifact = replies.find(item => item.id === id);
+      assert.equal(artifact.status, 200);
+      assert.equal(artifact.contentType, type);
+      assert.deepEqual(Buffer.from(artifact.data, "base64"), bytes);
+    }
   } finally {
     onDispose();
+    fs.rmSync(output, { recursive: true, force: true });
   }
 });
 
@@ -204,6 +224,42 @@ test("assessment requires a VS Code webview with two available models", async ()
     assert.equal(document.getElementById("start-assessment").disabled, !canStart);
     if (!canStart) assert.notEqual(document.getElementById("error").textContent, "");
   }
+});
+
+test("diagram loads independently of a delayed analysis PDF", async () => {
+  const elements = new Map();
+  const element = () => ({
+    classList: { add() {}, remove() {} },
+    addEventListener() {}, append() {}, replaceChildren() {}
+  });
+  const document = {
+    getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
+    createElement: element
+  };
+  let resolvePdf;
+  const pdf = new Promise(resolve => { resolvePdf = resolve; });
+  const context = {
+    document, window: {},
+    fetch: url => url === "/analysis.pdf" ? pdf : Promise.resolve({
+      ok: true, blob: async () => new Blob(["png"], { type: "image/png" })
+    }),
+    URL: { createObjectURL: blob => `blob:${blob.type}` }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "web", "app.js"), "utf8"), context);
+  const result = context.renderResult({
+    research_model: "research", review_model: "review", recommended_provider: "AWS",
+    totals: { AWS: 5 }, evaluation: { matrix: [], framework_assessments: [] },
+    diagram_warnings: [], design: {}, costs: {}, review: {},
+    comparison_review: {}, initial_evaluation: {}, provider_evidence: {},
+    diagram_url: "/architecture.png", analysis_pdf_url: "/analysis.pdf"
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(elements.get("diagram").src, "blob:image/png");
+  assert.equal(elements.get("download").href, "blob:image/png");
+  elements.get("diagram").onerror();
+  assert.match(elements.get("error").textContent, /Unable to display/);
+  resolvePdf({ ok: true, blob: async () => new Blob(["pdf"], { type: "application/pdf" }) });
+  await result;
 });
 
 test("comparison displays scores and defaults to the challenged recommendation with optional override", async () => {

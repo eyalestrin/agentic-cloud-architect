@@ -167,9 +167,12 @@ async function open(context) {
     const send = message => panel.webview.postMessage(message);
     panel.webview.onDidReceiveMessage(async message => {
       if (message.kind === "cancel") { controllers.get(message.id)?.abort(); return; }
-      if (message.kind !== "request" || typeof message.id !== "number" ||
-          typeof message.path !== "string" || !/^\/api\/(?:models|sessions(?:\/[0-9a-f-]+(?:\/(?:stream|clarify|provider|terraform))?)?|artifacts\/[0-9a-f-]+\/(?:architecture\.png|terraform\.zip))$/.test(message.path) ||
-          !["GET", "POST"].includes(message.method)) return;
+      if (message.kind !== "request" || typeof message.id !== "number") return;
+      if (typeof message.path !== "string" || !/^\/api\/(?:models|sessions(?:\/[0-9a-f-]+(?:\/(?:stream|clarify|provider|terraform))?)?|artifacts\/[0-9a-f-]+\/(?:architecture\.png|analysis\.pdf|terraform\.zip))$/.test(message.path) ||
+          !["GET", "POST"].includes(message.method)) {
+        send({ kind: "failure", id: message.id, error: "Unsupported Cloud Architect request." });
+        return;
+      }
       const controller = new AbortController();
       controllers.set(message.id, controller);
       try {
