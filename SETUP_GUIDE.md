@@ -82,6 +82,23 @@ On Ubuntu, `install` on its own copies files and is not the package manager.
 If you see `install: missing destination file operand after 'graphviz'`, use
 the full `sudo apt install graphviz` command above.
 
+### Install Node.js on Windows with PowerShell
+
+Building the VS Code extension requires Node.js 22 or later and npm. In the VS Code PowerShell terminal, install Node.js LTS (which includes npm) with WinGet:
+
+```powershell
+winget install --id OpenJS.NodeJS.LTS --exact --source winget
+```
+
+If WinGet is unavailable, install the LTS release from [nodejs.org](https://nodejs.org/). Restart VS Code after installation so its terminal receives the updated PATH, then verify:
+
+```powershell
+node --version
+npm.cmd --version
+```
+
+If either command is still not recognized, check that Node.js was installed and its installation directory is on PATH, then restart VS Code again. On a remote workspace, install Node.js in the environment where the extension is built. Using `npm.cmd` in PowerShell avoids a possible execution-policy error from `npm.ps1`; it does not require changing the execution policy.
+
 ### 3. Open the VS Code Webview
 
 Install the extension as described in [VS Code webview setup](./README.md#vs-code-webview-setup), run **Cloud Architect: Open with VS Code Models** from the Command Palette, and select two available models.
@@ -300,6 +317,10 @@ For development tests, use `py architect.py install --test` instead.
 ### Issue: "dot: command not found" (Graphviz missing)
 
 **Solution:** See "Install Graphviz" section above for your OS.
+
+### Issue: `npm` is not recognized in Windows
+
+**Solution:** Install Node.js and verify npm as described in [Install Node.js on Windows with PowerShell](#install-nodejs-on-windows-with-powershell). Then run the Windows build commands from the project root in [VS Code webview setup](./README.md#vs-code-webview-setup).
 
 ### Issue: VS Code webview won't start
 

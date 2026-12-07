@@ -84,11 +84,18 @@ Integrate with GitHub Copilot and VS Code—see [IDE host-model quickstart](#ide
 This mode opens the existing workflow inside VS Code and uses the VS Code Language Model API. It does not need `LLM_API_KEY` or an MCP server. It requires VS Code 1.90 or later, a trusted workspace, and at least two distinct models made available to extensions by VS Code. The models available to an extension may differ from the chat picker. VS Code may request model-access consent; account policies, quotas and charges apply.
 
 1. If not already installed, install the project dependencies and Graphviz as described above, in the environment where the workspace runs. Open this project folder in VS Code. For a remote workspace, build and install the extension in the appropriate remote environment.
-2. Install Node.js 22 or later and build a fresh VSIX in the VS Code terminal from the project root. VSIX files are not tracked by Git, and an existing file may be stale:
+2. Install Node.js 22 or later and npm; for Windows PowerShell, see [Install Node.js on Windows with PowerShell](./SETUP_GUIDE.md#install-nodejs-on-windows-with-powershell). Build a fresh VSIX in the VS Code terminal from the project root. VSIX files are not tracked by Git, and an existing file may be stale:
 
    ```sh
+   # Linux/macOS
    npm ci --prefix vscode-extension
    npm run package --prefix vscode-extension
+   ```
+
+   ```powershell
+   # Windows PowerShell
+   npm.cmd ci --prefix vscode-extension
+   npm.cmd run package --prefix vscode-extension
    ```
 
    `npm ci` installs build dependencies, and `npm run package` creates the VSIX; neither installs the extension in VS Code.
@@ -464,9 +471,15 @@ On Windows Command Prompt use `py architect.py update-references`. This updates 
    - For remote workspaces, verify it's enabled on the workspace host
 
 2. **Build and install the extension:**
+   Install Node.js and npm first; on Windows, see [the PowerShell instructions](./SETUP_GUIDE.md#install-nodejs-on-windows-with-powershell). From the project root on Linux/macOS, run:
    ```sh
    npm ci --prefix vscode-extension
    npm run package --prefix vscode-extension
+   ```
+   On Windows PowerShell, run:
+   ```powershell
+   npm.cmd ci --prefix vscode-extension
+   npm.cmd run package --prefix vscode-extension
    ```
    Then open Extensions → **... → Install from VSIX...** → `vscode-extension/agentic-cloud-architect-0.1.1.vsix`
 

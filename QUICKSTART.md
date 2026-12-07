@@ -9,6 +9,7 @@ The graphical interface runs inside VS Code. No MCP server or separate model end
 1. Python 3.11 or later ([install from VS Code PowerShell](./SETUP_GUIDE.md#install-python-on-windows-with-powershell))
 2. Graphviz (for architecture diagrams)
 3. VS Code with at least two models available to extensions.
+4. Node.js 22 or later and npm to build the extension ([install from VS Code PowerShell](./SETUP_GUIDE.md#install-nodejs-on-windows-with-powershell)).
 
 ### Installation
 
