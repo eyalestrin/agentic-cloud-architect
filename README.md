@@ -15,7 +15,7 @@ Choose your approach:
 ## Prerequisites
 
 - Python 3.11 or later and pip. Run `python3 --version` / `python3 -m pip --version` on Linux/macOS or `py --version` / `py -m pip --version` on Windows to check. For installation from the VS Code PowerShell terminal, see [Install Python on Windows with PowerShell](./SETUP_GUIDE.md#install-python-on-windows-with-powershell).
-- Graphviz `dot` on PATH for PNG rendering. Install it using the commands below, reopen the terminal if needed, and run `dot -V`. Installing OS packages may require administrator privileges and configured package repositories.
+- Graphviz `dot` for PNG rendering. Install it using the commands below and run `dot -V`; on Windows the agent can also find standard Graphviz installations when they are absent from its PATH. See [Graphviz troubleshooting](#graphviz-not-found). Installing OS packages may require administrator privileges and configured package repositories.
 - Internet access to the three cloud documentation sites, pricing APIs, and remote model endpoints when used. Local Ollama inference does not require an internet connection once the models are downloaded.
 - MCP endpoint mode needs two OpenAI-compatible chat-completions models supporting JSON-object responses and the appropriate credentials. The VS Code webview uses available VS Code models instead; MCP host mode requires a host that supports model sampling and supplies two distinct reported model IDs. Different IDs do not guarantee independent review. Model responses may be raw JSON or a single Markdown JSON code block; they must still pass schema validation.
 - Optional: Terraform CLI on PATH for formatting; the Google Cloud Billing Catalog API and Application Default Credentials for GCP catalog and pricing; AWS credentials with `pricing:DescribeServices`, `pricing:GetProducts`, and `ec2:DescribeRegions` for AWS evidence. Azure retail pricing is publicly accessible. See [Secure cloud API access](#secure-cloud-api-access) for credential setup. AWS pricing uses the `us-east-1` pricing API endpoint regardless of deployment region. Unavailable evidence is reported rather than silently replaced.
@@ -682,7 +682,7 @@ On Windows Command Prompt use `py architect.py update-references`. This updates 
 
 ### Graphviz not found
 
-**Problem:** Error "dot: command not found" or diagram generation fails.
+**Problem:** `ExecutableNotFound: failed to execute WindowsPath('dot')`, `dot: command not found`, or diagram generation fails.
 
 If Ubuntu reports `install: missing destination file operand after 'graphviz'`,
 the `install` file-copying utility was invoked instead of the package manager.
@@ -705,9 +705,22 @@ contact your system administrator.
    dot -V
    ```
 
-3. **On Windows:**
-   - Ensure Graphviz `bin` directory is on PATH
-   - Reopen terminal after installation to pick up PATH changes
+3. **On Windows:** If `dot -V` fails, first check whether the standard installation works:
+
+   ```powershell
+   & 'C:\Program Files\Graphviz\bin\dot.exe' -V
+   ```
+
+   If it is not installed, install Graphviz using the Windows command above. The agent checks `Graphviz\bin` under `ProgramFiles` and `ProgramFiles(x86)`, and `Programs\Graphviz\bin` under `LOCALAPPDATA`, when `dot` is absent from its PATH. It adds a detected directory only to the agent process's PATH; it does not change Windows settings or make `dot` available in other terminals. Close and reopen the webview or restart the MCP server to load the updated code, then start a new assessment.
+
+   For a custom installation, add its actual `bin` directory to the PATH of the **process running the agent**. For example, in PowerShell, replace the path below with your installation, then launch the agent from that session:
+
+   ```powershell
+   $env:Path += ';C:\path\to\Graphviz\bin'
+   dot -V
+   ```
+
+   An environment change in an existing VS Code terminal does not update the already-running extension or MCP server. Fully exit VS Code and start it from the configured environment, or use your organization's approved per-user PATH settings and restart VS Code. For remote workspaces, install and configure Graphviz on the machine or container running Python. Do not add untrusted or shared-writable directories to PATH.
 
 ### Pricing API errors
 

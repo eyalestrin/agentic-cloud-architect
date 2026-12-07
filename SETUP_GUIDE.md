@@ -316,9 +316,9 @@ py architect.py install
 
 For development tests, use `py architect.py install --test` instead.
 
-### Issue: "dot: command not found" (Graphviz missing)
+### Issue: `ExecutableNotFound` or "dot: command not found"
 
-**Solution:** See "Install Graphviz" section above for your OS.
+**Solution:** Install Graphviz on the machine running the agent. On Windows, the agent can detect standard installations even if `dot` is not on its inherited PATH; custom installations need their `bin` directory on the agent process's PATH. See [Graphviz troubleshooting](./README.md#graphviz-not-found) for verification, VS Code restart, and remote-workspace steps.
 
 ### Issue: `npm` is not recognized in Windows
 

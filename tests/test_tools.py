@@ -1,11 +1,15 @@
 import zipfile
 import shutil
+import os
+import sys
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
 from src.state import Component, Design, TerraformFiles
-from src.tools.diagram_tool import available_icons, render_diagram
+from src.tools.diagram_tool import _prepare_graphviz, available_icons, render_diagram
 from src.tools.pricing import candidates
 from src.tools.terraform_tool import write_terraform
 from src.web.server import app
@@ -30,6 +34,48 @@ def test_diagram_rejects_non_provider_import(tmp_path):
     })
     with pytest.raises(ValueError, match="Invalid provider icon"):
         render_diagram("AWS", design, tmp_path)
+
+
+def test_graphviz_finds_standard_windows_installation(tmp_path, monkeypatch):
+    directory = tmp_path / "Graphviz" / "bin"
+    directory.mkdir(parents=True)
+    executable = directory / "dot.exe"
+    executable.touch()
+    monkeypatch.setattr("src.tools.diagram_tool.sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    monkeypatch.delenv("ProgramFiles(x86)", raising=False)
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    monkeypatch.setenv("PATH", "existing")
+    monkeypatch.setattr("src.tools.diagram_tool.shutil.which",
+                        lambda name: str(executable) if str(directory) in os.environ["PATH"].split(os.pathsep) else None)
+
+    _prepare_graphviz()
+    assert os.environ["PATH"].split(os.pathsep) == ["existing", str(directory)]
+
+
+def test_graphviz_missing_reports_installation_guidance(monkeypatch):
+    monkeypatch.setattr("src.tools.diagram_tool.sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr("src.tools.diagram_tool.shutil.which", lambda name: None)
+    for variable in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        monkeypatch.delenv(variable, raising=False)
+
+    with pytest.raises(RuntimeError, match="Install Graphviz.*PATH"):
+        _prepare_graphviz()
+
+
+@pytest.mark.skipif(sys.platform != "win32" or not (os.environ.get("ProgramFiles") and
+                    (Path(os.environ["ProgramFiles"]) / "Graphviz" / "bin" / "dot.exe").is_file()),
+                    reason="Standard Windows Graphviz installation not present")
+def test_renders_png_with_windows_graphviz_missing_from_path(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    design = Design.model_validate({
+        "summary": "Example", "framework_assessment": "Example", "sources": [], "edges": [],
+        "components": [{"id": "app", "label": "Application", "icon_module": "diagrams.aws.compute",
+                        "icon_class": "EC2", "service": "EC2", "region": "us-east-1",
+                        "quantity": 730, "unit": "Hrs", "pricing_search": "AmazonEC2",
+                        "pricing_explanation": "instance-hours"}],
+    })
+    assert render_diagram("AWS", design, tmp_path).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
 def test_design_gets_real_provider_icons_for_identity_platform(tmp_path, monkeypatch):

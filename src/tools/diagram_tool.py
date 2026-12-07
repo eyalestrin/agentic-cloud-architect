@@ -1,13 +1,37 @@
 import importlib
 import inspect
+import os
 import pkgutil
+import shutil
+import sys
 from functools import lru_cache
 from pathlib import Path
 
 from diagrams import Diagram, Edge as DiagramEdge
 from diagrams import Node
+from graphviz.backend import ExecutableNotFound
 
 from ..state import Design, Provider
+
+
+def _prepare_graphviz() -> None:
+    if shutil.which("dot"):
+        return
+    if sys.platform == "win32":
+        for variable in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            root = os.environ.get(variable)
+            if not root:
+                continue
+            directory = Path(root) / ("Programs" if variable == "LOCALAPPDATA" else "") / "Graphviz" / "bin"
+            if (directory / "dot.exe").is_file():
+                os.environ["PATH"] = os.pathsep.join(filter(None, (os.environ.get("PATH", ""), str(directory))))
+                if shutil.which("dot"):
+                    return
+    raise RuntimeError(
+        "Graphviz 'dot' was not found. Install Graphviz and add its bin directory to PATH "
+        "for the process running the agent, then restart the webview or MCP server. "
+        "See README.md: Graphviz not found."
+    )
 
 
 @lru_cache(maxsize=3)
@@ -59,12 +83,19 @@ def render_diagram(provider: Provider, design: Design, output_dir: Path) -> Path
         if not isinstance(icon, type) or not issubclass(icon, Node) or not icon.__module__.startswith(prefix):
             raise ValueError(f"Invalid provider icon: {component.icon_module}.{component.icon_class}")
         icons[component.id] = icon
-    with Diagram("Proposed architecture", filename=str(target.with_suffix("")), outformat="png", show=False):
-        nodes: dict[str, Node] = {}
-        for component in design.components:
-            nodes[component.id] = icons[component.id](component.label)
-        for edge in design.edges:
-            nodes[edge.source] >> DiagramEdge(label=edge.label) >> nodes[edge.target]
+    _prepare_graphviz()
+    try:
+        with Diagram("Proposed architecture", filename=str(target.with_suffix("")), outformat="png", show=False):
+            nodes: dict[str, Node] = {}
+            for component in design.components:
+                nodes[component.id] = icons[component.id](component.label)
+            for edge in design.edges:
+                nodes[edge.source] >> DiagramEdge(label=edge.label) >> nodes[edge.target]
+    except ExecutableNotFound as exc:
+        raise RuntimeError(
+            "Graphviz 'dot' could not be executed. Verify the installation and PATH for the process "
+            "running the agent, then restart the webview or MCP server. See README.md: Graphviz not found."
+        ) from exc
     if not target.is_file() or target.stat().st_size == 0:
         raise RuntimeError("Graphviz did not produce a nonempty PNG")
     return target

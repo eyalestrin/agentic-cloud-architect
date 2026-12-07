@@ -136,6 +136,8 @@ Install Graphviz:
 
 Verify installation: `dot -V`
 
+On Windows, the agent can also detect standard Graphviz installations if `dot` is missing from its PATH. For custom paths or VS Code environment issues, see [Graphviz troubleshooting](./README.md#graphviz-not-found).
+
 On Ubuntu, `install` on its own is a file-copying utility, not the
 package manager. For the "missing destination file operand" error, see
 [Graphviz troubleshooting](./README.md#graphviz-not-found).
