@@ -226,6 +226,7 @@ def test_workflow_pauses_and_persists_requirements(tmp_path, monkeypatch):
     assert stored["clarifications"]["residency"] == "EU"
     stored_result = json.loads((tmp_path / next(tmp_path.iterdir()).name / "result.json").read_text())
     assert stored_result["initial_evaluation"] == gate["initial_evaluation"]
+    assert (tmp_path / next(tmp_path.iterdir()).name / "analysis.pdf").read_bytes().startswith(b"%PDF-")
 
 
 def test_provider_recommendation_reflects_independent_challenge(tmp_path, monkeypatch):

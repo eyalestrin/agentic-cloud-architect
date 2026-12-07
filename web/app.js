@@ -222,6 +222,12 @@ async function renderResult(data) {
   comparison.replaceChildren(element("h3", `Selected provider: ${data.recommended_provider}`, "font-bold mb-3"));
   const maxScore = Math.max(...Object.values(data.totals));
   comparisonContent(comparison, {...data, recommended: Object.keys(data.totals).filter(provider => data.totals[provider] === maxScore)});
+  try {
+    const report = element("a", "Download analysis PDF", "text-cyan-400 underline inline-block mt-3");
+    report.href = await artifactUrl(data.analysis_pdf_url);
+    report.download = "analysis.pdf";
+    comparison.append(report);
+  } catch (error) { showError(error); }
   const details = $("details"); details.replaceChildren();
   if (data.diagram_warnings.length) details.append(element("h4", "Diagram icon substitutions", "font-semibold text-amber-300"), readable(data.diagram_warnings));
   details.append(disclosure("Architecture design", data.design), disclosure("Pricing evidence", data.costs), disclosure("Architecture review", data.review));

@@ -134,6 +134,23 @@ def test_api_rejects_path_traversal_and_cross_origin(monkeypatch):
     assert client.post("/api/sessions", json={}, headers={"Origin": "https://evil.example"}).status_code == 403
 
 
+def test_analysis_pdf_is_available_as_an_artifact(tmp_path, monkeypatch):
+    from uuid import uuid4
+    from src.web import server
+
+    monkeypatch.setattr(server, "bridge_config", lambda: ("bridge", "token"))
+    thread_id = str(uuid4())
+    output = tmp_path / thread_id
+    output.mkdir()
+    pdf = output / "analysis.pdf"
+    pdf.write_bytes(b"%PDF-test")
+    monkeypatch.setattr(server, "sessions", {thread_id: {"initial": {"output_dir": str(output)}}})
+    client = TestClient(app, headers={"Authorization": "Bearer token"})
+    response = client.get(f"/api/artifacts/{thread_id}/analysis.pdf")
+    assert response.status_code == 200
+    assert response.content == b"%PDF-test"
+
+
 def test_price_estimate_requires_matching_units(monkeypatch):
     class Response:
         url = "https://prices.azure.com/api/retail/prices"

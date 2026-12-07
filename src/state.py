@@ -160,6 +160,7 @@ class WorkflowState(TypedDict, total=False):
     diagram: str
     diagram_warnings: list[str]
     terraform_result: dict
+    analysis_pdf: str
     official_sources: dict
     reference_status: str
     aws_services: dict

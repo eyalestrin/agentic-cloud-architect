@@ -56,11 +56,20 @@ The orchestrator uses the research model for provider specialists and the review
 
 ### Output
 
-All artifacts are saved to your chosen output directory:
+All artifacts are saved in a timestamped run folder inside your chosen output directory. If you leave the output directory blank, the default parent folder is:
+
+- **Windows:** `%USERPROFILE%\agentic-cloud-architect` (typically `C:\Users\<your-username>\agentic-cloud-architect`)
+- **macOS:** `~/agentic-cloud-architect` (typically `/Users/<your-username>/agentic-cloud-architect`)
+- **Linux:** `~/agentic-cloud-architect` (typically `/home/<your-username>/agentic-cloud-architect`)
+
+Each run gets its own timestamped subfolder containing files such as:
 - `architecture.png` - Visual architecture diagram
+- `analysis.pdf` - Printable report of the requirements, comparison, selected design, pricing evidence, and reviews
 - `terraform.zip` - Terraform HCL drafts (if generated)
 - `requirements.json` - Captured requirements
 - `result.json` - Provider comparison, design, pricing evidence, and review
+
+The output parent can be changed when starting an assessment.
 
 See the main README's [sample architecture and review](./README.md#example-output-architecture-and-review) for an example diagram and guidance on interpreting the two model roles.
 

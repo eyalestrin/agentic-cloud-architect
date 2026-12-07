@@ -116,6 +116,7 @@ def stream(thread_id: str):
                     "research_model": session["backend"].model_name(),
                     "review_model": session["backend"].model_name(True),
                     "diagram_url": f"/api/artifacts/{thread_id}/architecture.png",
+                    "analysis_pdf_url": f"/api/artifacts/{thread_id}/analysis.pdf",
                 })}
         except Exception as exc:
             yield {"event": "error", "data": json.dumps({"message": f"{type(exc).__name__}: {exc}"})}
@@ -174,7 +175,7 @@ def terraform(thread_id: str):
 @app.get("/api/artifacts/{thread_id}/{filename}")
 def artifact(thread_id: str, filename: str):
     session = get_session(thread_id)
-    if filename not in {"architecture.png", "terraform.zip"}:
+    if filename not in {"architecture.png", "terraform.zip", "analysis.pdf"}:
         raise HTTPException(404, "Artifact not found")
     path = Path(session["initial"]["output_dir"]) / filename
     if not path.is_file():

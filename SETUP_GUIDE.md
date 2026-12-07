@@ -120,7 +120,7 @@ In the VS Code webview:
 6. Review the generated architecture design
 7. Optionally request Terraform generation
 
-All artifacts are saved to your chosen output directory.
+All artifacts, including the printable `analysis.pdf` report, are saved in a timestamped run folder inside your chosen output directory. If you leave the output directory blank, the default parent is `%USERPROFILE%\agentic-cloud-architect` on Windows (typically `C:\Users\<your-username>\agentic-cloud-architect`), `~/agentic-cloud-architect` on macOS (typically `/Users/<your-username>/agentic-cloud-architect`), or `~/agentic-cloud-architect` on Linux (typically `/home/<your-username>/agentic-cloud-architect`). You can choose a different output parent when starting an assessment.
 
 ---
 

@@ -11,6 +11,7 @@ from .state import ArchitectureRequest, Design, Discovery, Evaluation, Provider,
 from .tools.diagram_tool import available_icons, render_diagram, resolve_icon_fallbacks
 from .tools import evidence
 from .tools.pricing import candidates
+from .tools.report_tool import write_analysis_pdf
 from .tools.terraform_tool import write_terraform
 
 
@@ -208,8 +209,10 @@ def review(state: WorkflowState) -> dict:
         "initial_evaluation": state["initial_evaluation"],
         "research_model": llm.model_name(), "review_model": llm.model_name(True),
     }
+    report_path = write_analysis_pdf(result, Path(state["output_dir"]) / "analysis.pdf",
+                                     Path(state["output_dir"]) / "architecture.png")
     save_json(Path(state["output_dir"]) / "result.json", result)
-    return {"costs": costs, "review": assessment.model_dump()}
+    return {"costs": costs, "review": assessment.model_dump(), "analysis_pdf": str(report_path)}
 
 
 def build_graph():

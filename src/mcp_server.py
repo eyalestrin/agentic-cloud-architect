@@ -99,6 +99,7 @@ class ArchitectureSessions:
                     "provider_evidence": provider_evidence(state), "reference_status": state["reference_status"],
                     "research_model": llm.model_name(), "review_model": llm.model_name(True),
                     "diagram": state["diagram"],
+                    "analysis_pdf": state["analysis_pdf"],
                 }
         except Exception:
             session["status"] = "complete" if terraform else "failed"
