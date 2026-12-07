@@ -22,6 +22,9 @@ Module._load = originalLoad;
 
 test("Python launch uses the Windows launcher by default and respects interpreter overrides", () => {
   assert.deepEqual(getPythonLaunch("python3", "win32"), { executable: "py", args: ["-3"] });
+  assert.deepEqual(getPythonLaunch("python", "win32"), { executable: "py", args: ["-3"] });
+  assert.deepEqual(getPythonLaunch("Python.EXE", "win32"), { executable: "py", args: ["-3"] });
+  assert.deepEqual(getPythonLaunch("python3.exe", "win32"), { executable: "py", args: ["-3"] });
   assert.deepEqual(getPythonLaunch("python3", "linux"), { executable: "python3", args: [] });
   assert.deepEqual(getPythonLaunch("C:\\Python312\\python.exe", "win32"),
     { executable: "C:\\Python312\\python.exe", args: [] });

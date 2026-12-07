@@ -26,7 +26,7 @@ This installs dependencies to `.architect-deps/` within the project directory. I
 ### Opening the VS Code Webview
 
 1. Open this project folder in VS Code.
-2. Build a fresh VSIX using [VS Code webview setup](./README.md#vs-code-webview-setup); an existing VSIX may be stale. Then select **Extensions → ... → Install from VSIX...** and choose `vscode-extension/agentic-cloud-architect-0.1.1.vsix`. In a remote workspace, install it on the workspace host when prompted. Building the VSIX does not install the extension in VS Code.
+2. Build a fresh VSIX using [VS Code webview setup](./README.md#vs-code-webview-setup); an existing VSIX may be stale. Then select **Extensions → ... → Install from VSIX...** and choose `vscode-extension/agentic-cloud-architect-0.1.2.vsix`. In a remote workspace, install it on the workspace host when prompted. Building the VSIX does not install the extension in VS Code.
 3. Open the Command Palette (`Ctrl+Shift+P` on Windows/Linux, `Cmd+Shift+P` on macOS) and run **Cloud Architect: Open with VS Code Models**.
 4. Approve access if prompted, then select two different available models in the webview.
 
@@ -118,6 +118,7 @@ python3 architect.py install
 ### VS Code webview won't start
 
 - Check that the extension is installed on the workspace host and at least two models are available to extensions. See [VS Code webview setup](./README.md#vs-code-webview-setup).
+- If the notification says `Python was not found` or `server exited (9009)`, install the fresh 0.1.2 VSIX and reload VS Code. In PowerShell, verify `py -3.12 --version` and run `py -3.12 architect.py install`; if using another Python, set **Cloud Architect: Python** to its full executable path and install dependencies with that interpreter.
 
 ### Connection reset during an assessment
 

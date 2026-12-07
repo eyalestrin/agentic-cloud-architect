@@ -326,6 +326,8 @@ For development tests, use `py architect.py install --test` instead.
 
 **Solution:** Check that the extension is installed on the workspace host and at least two models are available to extensions. See [VS Code webview setup](./README.md#vs-code-webview-setup).
 
+If the notification says `Python was not found` or `server exited (9009)`, install the fresh 0.1.2 VSIX and reload VS Code. In PowerShell, verify `py -3.12 --version` and run `py -3.12 architect.py install`; if using another Python, set **Cloud Architect: Python** to its full executable path and install dependencies with that interpreter.
+
 ### Issue: Cloud Architect command is missing
 
 **Solution:** Build a fresh VSIX and install it via **Extensions → ... → Install from VSIX...**; an existing VSIX may be stale. Ensure **Agentic Cloud Architect** is enabled on the workspace host, search for `Cloud Architect` in the Command Palette, and run **Developer: Reload Window**. Use **Developer: Show Running Extensions** to verify activation. See [VS Code webview setup](./README.md#vs-code-webview-setup).

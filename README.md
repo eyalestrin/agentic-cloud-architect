@@ -102,8 +102,8 @@ This mode opens the existing workflow inside VS Code and uses the VS Code Langua
 
    `npm ci` installs build dependencies, and `npm run package` creates the VSIX; neither installs the extension in VS Code. If `npm ci` reports a missing lockfile, check that the terminal is in the project root and that `vscode-extension/package-lock.json` exists. The lockfile is tracked in the repository; if it is missing, restore it from the correct checkout before retrying.
 
-3. Open the Extensions view, select **... → Install from VSIX...**, and choose `vscode-extension/agentic-cloud-architect-0.1.1.vsix`. This also updates an older installation. In a remote workspace, install it on the workspace host when prompted. Reload VS Code if requested.
-4. On Windows, the extension uses `py -3` by default to avoid the Microsoft Store `python3` app execution alias. Install the project dependencies with that same Python version (`py -3 architect.py install`). If you used another interpreter, set **Cloud Architect: Python** to its absolute path in VS Code settings.
+3. Open the Extensions view, select **... → Install from VSIX...**, and choose `vscode-extension/agentic-cloud-architect-0.1.2.vsix`. This also updates an older installation. In a remote workspace, install it on the workspace host when prompted. Reload VS Code if requested.
+4. On Windows, bare `python` and `python3` settings use `py -3` to avoid Microsoft Store app execution aliases. Install the project dependencies with that same Python version (`py -3 architect.py install`). If you used another interpreter, set **Cloud Architect: Python** to its absolute path in VS Code settings.
 5. Open the Command Palette (`Ctrl+Shift+P` on Windows/Linux, `Cmd+Shift+P` on macOS), run **Cloud Architect: Open with VS Code Models**, and approve VS Code's access request if shown. Select different research and review models in the webview. Review the data-sharing notice before starting.
 
 If the command is missing, search for `Cloud Architect` in the Command Palette and check that **Agentic Cloud Architect** is installed and enabled for the current window, including on the remote workspace host if applicable. Build and install the fresh VSIX as in steps 2–3, then run **Developer: Reload Window**. **Developer: Show Running Extensions** can confirm that the extension activated. The command appears independently of model availability; model access is checked after opening it.
@@ -466,13 +466,18 @@ On Windows Command Prompt use `py architect.py update-references`. This updates 
 **Problem:** The "Cloud Architect: Open with VS Code Models" command is missing or fails.
 
 **Solutions:**
-1. **Check extension installation:**
+1. **If the notification says `Python was not found` or `server exited (9009)`:**
+   - In a VS Code PowerShell terminal, run `py -3.12 --version` (or the Python version used to install the project dependencies).
+   - If it works, run `py -3.12 architect.py install` from the project folder, build/install the fresh `0.1.2` VSIX above, then run **Developer: Reload Window**.
+   - If you installed Python another way, set **Cloud Architect: Python** to its full `python.exe` path and install dependencies with that same interpreter.
+
+2. **Check extension installation:**
    - Open Extensions view (`Ctrl+Shift+X` / `Cmd+Shift+X`)
    - Search for "Agentic Cloud Architect"
    - Ensure it's installed and enabled
    - For remote workspaces, verify it's enabled on the workspace host
 
-2. **Build and install the extension:**
+3. **Build and install the extension:**
    Install Node.js and npm first; on Windows, see [the PowerShell instructions](./SETUP_GUIDE.md#install-nodejs-on-windows-with-powershell). Change to the project root (the folder containing `architect.py` and `vscode-extension`), replacing the example path with your project path. On Linux/macOS, run:
    ```sh
    cd /path/to/agentic-cloud-architect
@@ -485,7 +490,7 @@ On Windows Command Prompt use `py architect.py update-references`. This updates 
    npm.cmd ci --prefix vscode-extension
    npm.cmd run package --prefix vscode-extension
    ```
-   If `npm ci` reports a missing lockfile, verify the project root and that `vscode-extension/package-lock.json` exists; restore the tracked lockfile from the correct checkout if necessary. Then open Extensions → **... → Install from VSIX...** → `vscode-extension/agentic-cloud-architect-0.1.1.vsix`
+   If `npm ci` reports a missing lockfile, verify the project root and that `vscode-extension/package-lock.json` exists; restore the tracked lockfile from the correct checkout if necessary. Then open Extensions → **... → Install from VSIX...** → `vscode-extension/agentic-cloud-architect-0.1.2.vsix`
 
 3. **Reload VS Code:**
    - Run **Developer: Reload Window** or restart VS Code

@@ -16,7 +16,7 @@ function jsonResponse(res, status, value) {
 }
 
 function getPythonLaunch(python, platform = process.platform) {
-  if (platform === "win32" && python === "python3") {
+  if (platform === "win32" && ["python", "python.exe", "python3", "python3.exe"].includes(python.toLowerCase())) {
     return { executable: "py", args: ["-3"] };
   }
   return { executable: python, args: [] };
