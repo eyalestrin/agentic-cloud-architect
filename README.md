@@ -313,7 +313,49 @@ Additional model and API calls can increase runtime, model charges, and cloud AP
 
 Cloud credentials are separate from model credentials. The agent uses the standard AWS and Google credential chains **in the process running the project**, not credentials supplied in chat. AWS credentials are needed for its pricing catalog and EC2 region checks; Google credentials are needed for its Billing Catalog checks. The Azure Retail Prices API used here is public: **do not provide Azure credentials** or run `az login` for these lookups. The agent does not retrieve account-specific bills or negotiated prices.
 
+#### What changes with cloud credentials
+
+**Disclaimer:** Cloud credentials improve access to specific evidence; they do not make the agent's answers complete, verified, or suitable as an audit or cost quote. The workflow can continue when cloud evidence is unavailable and may report **insufficient evidence**. Model access, an internet connection and successful provider reference downloads are still needed where applicable.
+
+| Information | Without cloud provider credentials | With the required credentials and permissions |
+|---|---|---|
+| Requirements, comparison and design | The agent can clarify requirements, propose services and designs, compare providers, and review assumptions using the chosen models and available public reference indexes. These are model-generated judgments, not verified account facts. | The same workflow can incorporate the additional evidence below; credentials do not guarantee a defensible framework score or verify a design. |
+| AWS | Public reference indexes may be available, but this implementation's AWS catalog, price and EC2 region calls fail without usable AWS credentials. | The agent can query bounded samples of Price List services and candidate list prices, and check proposed EC2 region codes and opt-in status. This does not establish service availability in a region. |
+| Azure | It can query public Retail Prices service, region and candidate price records without credentials. | No additional Azure evidence is enabled by providing credentials: this implementation does not use them. A retail-price observation does not establish service availability. |
+| Google Cloud | Public reference indexes may be available, but this implementation's Billing Catalog service, SKU, region and price calls require usable Google credentials. | The agent can query bounded samples of Billing Catalog services, SKU regions and candidate list prices, subject to API access and quotas. Missing SKUs or regions are not proof of unavailability. |
+| Cost and account details | Azure candidate public list prices may be available; AWS and Google candidates are unavailable without their credentials. | AWS and Google candidate public list prices can also be available. The agent does **not** retrieve actual account resources, usage, bills, private prices or negotiated discounts. It does not produce a reliable total cost. |
+
+The agent may calculate an illustrative line cost only when a candidate's unit matches the supplied quantity; it still requires verification of the correct SKU, usage period, tiers, currency, discounts and taxes. Authentication cannot correct missing workload requirements, an unmatched service or region, failed references, network errors, or incomplete bounded samples. Credentials may already be supplied implicitly by the local environment or an attached workload identity; check the process environment and identity rather than assuming no access.
+
+#### Credential leakage and secure storage
+
+**Treat cached tokens as secrets.** Someone who obtains an AWS SSO session token or Google ADC refresh token may be able to act as that identity until access is revoked or expires. Short-lived access reduces exposure but does not eliminate it; a Google ADC refresh token can obtain new access tokens. A compromised workstation or another process running as the same OS user can also use available credentials.
+
 Prefer your organization's federated sign-in and short-lived credentials over long-lived access keys or service-account key files. Use a dedicated, least-privilege identity, require MFA where supported, and follow your organization's access and device policies. Never paste credentials into chat, the requirements form, source files, workspace configuration, logs, or shell commands. Restrict access to your OS account and local credential caches; other processes running as your user may be able to use them.
+
+- Keep AWS SSO cache files under your user's `.aws` directory and the local ADC file in your user's Google Cloud configuration directory, outside the repository. On Windows these are normally `%USERPROFILE%\.aws\sso\cache` and `%APPDATA%\gcloud\application_default_credentials.json`; configurations can override their locations.
+- Use a separate OS account, restrictive file and directory permissions, device encryption, and your organization's approved backup and endpoint-security policies. Do not copy caches into shared folders, containers, images, CI artifacts, screenshots or backups accessible to others. Encryption at rest does not protect against a process already running as your user.
+- For unattended workloads, use a scoped workload identity or attached role/service account rather than a downloaded long-lived key. If a static secret is unavoidable, use an organization-approved secret manager with restricted access, auditing and rotation; never commit it or put it in a shareable project configuration. Do not assume a secret manager prevents misuse by an authorized process.
+- If exposure is suspected, promptly notify your security team, revoke the affected sessions or credentials and rotate any exposed static keys through the provider, then review provider audit logs and access. Removing a leaked file or Git commit alone does not revoke the credential. Sign-out or revocation can affect other applications sharing that identity.
+
+#### Install the cloud CLIs
+
+Install the AWS CLI v2 and Google Cloud CLI on the machine or remote workspace where authentication will run. They are used for the interactive setup below; the agent itself uses Python cloud SDKs. Install only what you need, using your organization's approved software installation process.
+
+**Windows:**
+
+1. Download the [AWS CLI v2 Windows MSI](https://awscli.amazonaws.com/AWSCLIV2.msi), run it, and follow the installer prompts. See the [official AWS installation instructions](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) for supported systems and troubleshooting.
+2. Download the [Google Cloud CLI Windows installer](https://dl.google.com/dl/cloudsdk/channels/rapid/GoogleCloudSDKInstaller.exe), run it, and follow the prompts. The installer is signed by Google LLC and can install its own bundled Python. See the [official Google Cloud CLI installation instructions](https://cloud.google.com/sdk/docs/install-sdk).
+3. Open a new PowerShell terminal and verify the commands are available:
+
+   ```powershell
+   aws --version
+   gcloud --version
+   ```
+
+   Check that AWS reports `aws-cli/2`. If a command is not found, restart the terminal or VS Code and check the installer's PATH guidance. Installation or PATH changes may require administrator approval.
+
+**Linux and macOS:** Follow the platform-specific [AWS CLI v2 instructions](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and [Google Cloud CLI instructions](https://cloud.google.com/sdk/docs/install-sdk), including their installer verification and prerequisites. Open a new terminal if required, then run `aws --version` and `gcloud --version`. For a remote workspace or container, install and authenticate in the environment where the agent runs, subject to your organization's security policies.
 
 #### AWS: IAM Identity Center
 
@@ -344,7 +386,7 @@ The CLI stores cached SSO tokens locally, so this avoids static access keys but 
    gcloud auth application-default login
    ```
 
-   If required, set an approved quota project with `gcloud auth application-default set-quota-project PROJECT_ID`. This is distinct from ordinary `gcloud auth login`. ADC uses a local credential file containing sensitive refresh-token material: protect the file and OS account, and never copy or commit it. An existing `GOOGLE_APPLICATION_CREDENTIALS` setting takes precedence over the local ADC file; check for conflicting configuration without displaying its contents.
+   For an external identity provider, first follow your organization's [federated gcloud sign-in procedure](https://cloud.google.com/iam/docs/workforce-log-in-gcloud). If required, set an approved quota project with `gcloud auth application-default set-quota-project PROJECT_ID`. This is distinct from ordinary `gcloud auth login`. ADC uses a local credential file containing sensitive refresh-token material: protect the file and OS account, and never copy or commit it. An existing `GOOGLE_APPLICATION_CREDENTIALS` setting takes precedence over the local ADC file; check for conflicting configuration without displaying its contents.
 
 For Google Cloud-hosted workloads, prefer an attached service account with minimal permissions; for supported external workloads, prefer Workload Identity Federation over a service-account key file. See [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials) and [Cloud Billing access permissions](https://cloud.google.com/billing/docs/how-to/billing-access).
 

@@ -15,7 +15,7 @@ This guide explains how to set up and run the Agentic Cloud Architect for differ
 
 The graphical interface runs inside VS Code. No MCP configuration or separate model endpoints are needed.
 
-AWS and Google Cloud evidence and pricing require separate cloud access. For least-privilege, identity-based setup without static keys, see [Secure cloud API access](./README.md#secure-cloud-api-access). Azure retail pricing does not require credentials.
+AWS and Google Cloud evidence and pricing require separate cloud access. See [Secure cloud API access](./README.md#secure-cloud-api-access) for capabilities and limitations with and without credentials, CLI installation, credential-leak risks, and least-privilege identity-based setup. Azure retail pricing does not require credentials.
 
 ### Install Python on Windows with PowerShell
 
