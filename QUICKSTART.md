@@ -11,6 +11,8 @@ The graphical interface runs inside VS Code. No MCP server or separate model end
 3. VS Code with at least two models available to extensions.
 4. Node.js 22 or later and npm to build the extension ([install from VS Code PowerShell](./SETUP_GUIDE.md#install-nodejs-on-windows-with-powershell)).
 
+For AWS and Google Cloud evidence and pricing, configure short-lived access as described in [Secure cloud API access](./README.md#secure-cloud-api-access). Azure retail price lookups do not need credentials.
+
 ### Installation
 
 ```bash

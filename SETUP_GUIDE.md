@@ -15,6 +15,8 @@ This guide explains how to set up and run the Agentic Cloud Architect for differ
 
 The graphical interface runs inside VS Code. No MCP configuration or separate model endpoints are needed.
 
+AWS and Google Cloud evidence and pricing require separate cloud access. For least-privilege, identity-based setup without static keys, see [Secure cloud API access](./README.md#secure-cloud-api-access). Azure retail pricing does not require credentials.
+
 ### Install Python on Windows with PowerShell
 
 The project requires Python 3.11 or later. In VS Code, open **Terminal → New Terminal** and select a PowerShell profile. Install Python 3.12 with the Windows Package Manager (`winget`) by running this command in the terminal:

@@ -18,7 +18,7 @@ Choose your approach:
 - Graphviz `dot` on PATH for PNG rendering. Install it using the commands below, reopen the terminal if needed, and run `dot -V`. Installing OS packages may require administrator privileges and configured package repositories.
 - Internet access to the three cloud documentation sites, pricing APIs, and remote model endpoints when used. Local Ollama inference does not require an internet connection once the models are downloaded.
 - MCP endpoint mode needs two OpenAI-compatible chat-completions models supporting JSON-object responses and the appropriate credentials. The VS Code webview uses available VS Code models instead; MCP host mode requires a host that supports model sampling and supplies two distinct reported model IDs. Different IDs do not guarantee independent review. Model responses may be raw JSON or a single Markdown JSON code block; they must still pass schema validation.
-- Optional: Terraform CLI on PATH for formatting; the Google Cloud Billing Catalog API and Application Default Credentials for GCP catalog and pricing; AWS credentials with `pricing:DescribeServices`, `pricing:GetProducts`, and `ec2:DescribeRegions` for AWS evidence. Azure retail pricing is publicly accessible. AWS pricing uses the `us-east-1` pricing API endpoint regardless of deployment region. Unavailable evidence is reported rather than silently replaced.
+- Optional: Terraform CLI on PATH for formatting; the Google Cloud Billing Catalog API and Application Default Credentials for GCP catalog and pricing; AWS credentials with `pricing:DescribeServices`, `pricing:GetProducts`, and `ec2:DescribeRegions` for AWS evidence. Azure retail pricing is publicly accessible. See [Secure cloud API access](#secure-cloud-api-access) for credential setup. AWS pricing uses the `us-east-1` pricing API endpoint regardless of deployment region. Unavailable evidence is reported rather than silently replaced.
 
 Install Graphviz for the host OS:
 
@@ -308,6 +308,58 @@ The webview's model-list task queries the models available to VS Code extensions
 Each assessment uses **targeted, bounded** lookups for at most five preliminary pricing queries per provider, rather than downloading complete provider catalogs. AWS service evidence uses Price List service codes and EC2 region data; Azure uses Retail Prices; GCP uses Billing Catalog services and SKUs. AWS and GCP service matching scans at most 1,000 catalog entries, and Azure/GCP region checks examine at most 100 meters or SKUs per query/service. These are incomplete billing/EC2 observations, not complete lists or proof that a service is available in a region. Empty matches, missing credentials, errors and reference refresh failures are reported in the evidence; the workflow continues with qualified conclusions and never uses stale reference indexes after a failed refresh. The selected design's component prices are looked up separately. For full available billing catalog exports, use [Fetch service catalogs and prices](#fetch-service-catalogs-and-prices).
 
 Additional model and API calls can increase runtime, model charges, and cloud API usage. The proposed service identifiers and regions are sent to the corresponding provider APIs; requirements and collected evidence are sent to the selected models. Review provider permissions, quotas, data-sharing policies, and costs before running.
+
+### Secure cloud API access
+
+Cloud credentials are separate from model credentials. The agent uses the standard AWS and Google credential chains **in the process running the project**, not credentials supplied in chat. AWS credentials are needed for its pricing catalog and EC2 region checks; Google credentials are needed for its Billing Catalog checks. The Azure Retail Prices API used here is public: **do not provide Azure credentials** or run `az login` for these lookups. The agent does not retrieve account-specific bills or negotiated prices.
+
+Prefer your organization's federated sign-in and short-lived credentials over long-lived access keys or service-account key files. Use a dedicated, least-privilege identity, require MFA where supported, and follow your organization's access and device policies. Never paste credentials into chat, the requirements form, source files, workspace configuration, logs, or shell commands. Restrict access to your OS account and local credential caches; other processes running as your user may be able to use them.
+
+#### AWS: IAM Identity Center
+
+1. Ask your AWS administrator for an IAM Identity Center permission set allowing `pricing:DescribeServices`, `pricing:GetProducts`, and `ec2:DescribeRegions`, with no write permissions. Confirm any organization policies and region restrictions also permit the calls. Install AWS CLI v2 on the machine or remote workspace that runs the agent.
+2. Configure and sign in to a named profile. The interactive configuration asks for your organization's start URL, SSO region, account, and role; obtain these from your administrator. Use a new profile name to avoid overwriting an existing configuration.
+
+   ```powershell
+   aws configure sso --profile cloud-architect
+   aws sso login --profile cloud-architect
+   ```
+
+3. Make that profile available to the **agent process** as `AWS_PROFILE=cloud-architect`. For a command started in the same PowerShell session, use:
+
+   ```powershell
+   $env:AWS_PROFILE = 'cloud-architect'
+   ```
+
+   For the VS Code webview, start VS Code with that environment after fully exiting existing VS Code instances, or use your organization's approved per-user environment setup and restart VS Code. For MCP, set the non-secret profile name in the host's **personal** server environment configuration, then restart/reconnect the server. An environment variable set only in an already-open VS Code terminal does not change the environment of the running extension or MCP server. For remote workspaces, configure and sign in in the environment where the Python process runs. Other AWS credential settings, including static credential environment variables, can take precedence; remove conflicting settings using your organization's approved procedure.
+
+The CLI stores cached SSO tokens locally, so this avoids static access keys but does not eliminate sensitive local credential material. Protect the cache and reauthenticate when the session expires. On an AWS-hosted workload, prefer an appropriately scoped instance or task role instead of an interactive profile or access keys. See [AWS CLI IAM Identity Center configuration](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html) and the [Boto3 credential chain](https://boto3.amazonaws.com/v1/documentation/api/latest/guide/credentials.html).
+
+#### Google Cloud: Application Default Credentials
+
+1. Ask your Google Cloud administrator for access to a project with the Cloud Billing API enabled, an appropriate quota project and permissions for the catalog and quota usage. Install the Google Cloud CLI on the machine or remote workspace running the agent.
+2. Sign in using Application Default Credentials (ADC), using your organization's approved federated account and MFA:
+
+   ```powershell
+   gcloud auth application-default login
+   ```
+
+   If required, set an approved quota project with `gcloud auth application-default set-quota-project PROJECT_ID`. This is distinct from ordinary `gcloud auth login`. ADC uses a local credential file containing sensitive refresh-token material: protect the file and OS account, and never copy or commit it. An existing `GOOGLE_APPLICATION_CREDENTIALS` setting takes precedence over the local ADC file; check for conflicting configuration without displaying its contents.
+
+For Google Cloud-hosted workloads, prefer an attached service account with minimal permissions; for supported external workloads, prefer Workload Identity Federation over a service-account key file. See [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials) and [Cloud Billing access permissions](https://cloud.google.com/billing/docs/how-to/billing-access).
+
+#### Check access and interpret results
+
+Start a new assessment after authenticating and inspect `reference_status` and `provider_evidence` in the result, including each provider's service/region `error` and pricing `status`. After the design stage, `costs` contains the selected design's component pricing. The completed `result.json` is saved in a timestamped folder under the chosen output directory, or under the user's `agentic-cloud-architect` home directory by default. Review and redact sensitive details before sharing results or errors. To test the same catalog paths independently from the project root on Windows, run:
+
+```powershell
+py architect.py fetch-services --provider aws
+py architect.py fetch-services --provider gcp
+```
+
+These commands write catalog files and check service-list access only; they do not prove region or price lookups work. The profile and ADC must be available to the process running each command. For other platforms and targeted price checks, see [Fetch service catalogs and prices](#fetch-service-catalogs-and-prices). An assessment's AWS region lookup also requires `ec2:DescribeRegions`.
+
+Authentication alone does not guarantee complete evidence: lookups are bounded, service or region matches can be missing, and reference downloads or permissions may fail. Prices are public list-price candidates, not a verified total; check the SKU, usage, tiers, discounts and taxes. When access is no longer needed, use your organization's approved sign-out and revocation procedures. AWS SSO logout and Google ADC revocation may also affect other applications using the same login or credentials.
 
 ### Example output: architecture and review
 
