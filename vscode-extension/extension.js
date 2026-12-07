@@ -15,6 +15,13 @@ function jsonResponse(res, status, value) {
   res.end(JSON.stringify(value));
 }
 
+function getPythonLaunch(python, platform = process.platform) {
+  if (platform === "win32" && python === "python3") {
+    return { executable: "py", args: ["-3"] };
+  }
+  return { executable: python, args: [] };
+}
+
 async function createBridge(models, token) {
   const server = http.createServer(async (req, res) => {
     if (req.method !== "POST" || req.headers.authorization !== `Bearer ${token}` || req.headers.origin) {
@@ -70,8 +77,9 @@ async function createBridge(models, token) {
 }
 
 async function startPython(root, bridge, token) {
-  const python = vscode.workspace.getConfiguration("cloudArchitect").get("python");
-  const child = spawn(python, [path.join(root, "architect.py"), "vscode-web"], {
+  const python = vscode.workspace.getConfiguration("cloudArchitect").get("python", "python3");
+  const launch = getPythonLaunch(python);
+  const child = spawn(launch.executable, [...launch.args, path.join(root, "architect.py"), "vscode-web"], {
     cwd: root,
     env: { ...process.env, ARCHITECT_VSCODE_BRIDGE_URL: `http://127.0.0.1:${bridge.address().port}`, ARCHITECT_VSCODE_TOKEN: token },
     stdio: ["ignore", "pipe", "pipe"]
@@ -83,7 +91,9 @@ async function startPython(root, bridge, token) {
       let output = "";
       const fail = error => { clearTimeout(timeout); reject(error); };
       const timeout = setTimeout(() => fail(new Error("Python server startup timed out.")), 30000);
-      child.once("error", fail);
+      child.once("error", error => fail(new Error(
+        `Unable to launch Python (${launch.executable}): ${error.message}. Install Python 3.11+ or set Cloud Architect: Python to the interpreter used for 'architect.py install'.`
+      )));
       child.once("exit", code => fail(new Error(`Python server exited (${code}): ${diagnostics}`)));
       child.stdout.on("data", chunk => {
         output += chunk.toString();
@@ -209,5 +219,6 @@ function activate(context) {
 
 exports.activate = activate;
 exports.createBridge = createBridge;
+exports.getPythonLaunch = getPythonLaunch;
 exports.startPython = startPython;
 exports.open = open;

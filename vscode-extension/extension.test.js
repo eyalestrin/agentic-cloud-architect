@@ -17,8 +17,15 @@ Module._load = function (name, ...args) {
   if (name === "vscode") return vscodeMock;
   return originalLoad.call(this, name, ...args);
 };
-const { createBridge, startPython, open } = require("./extension");
+const { createBridge, getPythonLaunch, startPython, open } = require("./extension");
 Module._load = originalLoad;
+
+test("Python launch uses the Windows launcher by default and respects interpreter overrides", () => {
+  assert.deepEqual(getPythonLaunch("python3", "win32"), { executable: "py", args: ["-3"] });
+  assert.deepEqual(getPythonLaunch("python3", "linux"), { executable: "python3", args: [] });
+  assert.deepEqual(getPythonLaunch("C:\\Python312\\python.exe", "win32"),
+    { executable: "C:\\Python312\\python.exe", args: [] });
+});
 
 test("open command is contributed and activates the extension", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8"));

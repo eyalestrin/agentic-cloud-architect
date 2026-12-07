@@ -21,7 +21,7 @@
         "cloudArchitect.python": {
           "type": "string",
           "default": "python3",
-          "description": "Non-virtual-environment Python executable used to install the project dependencies."
+          "description": "Non-virtual-environment Python interpreter used to run the project. On Windows, the default uses the py launcher."
         }
       }
     }
